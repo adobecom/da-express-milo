@@ -1,37 +1,43 @@
+/* Figma 510:117289 — S 375x760 drawer, M 536x712 card (600x776 symbol), L 898x670 */
 .ax-color-modal-container:has(.color-harmony-modal) {
-  background: var(--color-white);
-  border-radius: 16px;
   gap: 0;
+  border-radius: 16px;
+  background: var(--color-white);
 }
 
 .ax-color-modal-container:has(.color-harmony-modal) .ax-color-modal-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
   padding: 0;
   overflow: hidden;
 }
 
 .color-harmony-modal {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   width: 100%;
   min-height: 0;
-  max-height: calc(95vh - var(--spacing-300));
-  background: var(--color-white);
   overflow: hidden;
   border-radius: 16px;
+  background: var(--color-white);
   color: var(--color-default-font);
 }
 
 .color-harmony-modal-header {
   flex: 0 0 auto;
-  padding: var(--spacing-300) var(--spacing-300) var(--spacing-300);
+  /* Title sits 28px below the drawer top; the shared handle ends at 12px. */
+  padding: var(--spacing-300) var(--spacing-300) calc(var(--spacing-300) - var(--spacing-80));
 }
 
 .color-harmony-modal-title {
   margin: 0;
   color: var(--color-gray-900);
-  font-size: 24px;
-  font-weight: var(--ax-heading-weight);
-  line-height: 28px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 26px;
 }
 
 .color-harmony-modal-cards {
@@ -42,21 +48,25 @@
   flex: 1 1 auto;
   gap: var(--spacing-200);
   min-height: 0;
-  padding: var(--spacing-75) var(--spacing-300) var(--spacing-400);
+  /* Top inset leaves room for the 5px focus ring that the scroller would clip. */
+  padding: var(--spacing-80) var(--spacing-300) var(--spacing-400);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
+/* Figma strokes are inside: inset shadows keep the card 144px tall in every state. */
 .color-harmony-card {
   display: flex;
   box-sizing: border-box;
   gap: var(--spacing-200);
-  align-items: flex-start;
+  align-items: stretch;
   min-width: 0;
+  min-height: 144px;
   padding: var(--spacing-200);
   overflow: hidden;
-  border: 1px solid var(--color-light-gray);
+  border: 0;
   border-radius: var(--Corner-radius-corner-radius-100);
+  box-shadow: inset 0 0 0 1px var(--Palette-gray-100);
   background: var(--color-white);
   color: inherit;
   font: inherit;
@@ -64,29 +74,23 @@
   cursor: pointer;
 }
 
-.color-harmony-card[aria-checked='true'] {
-  padding: calc(var(--spacing-200) - 1px);
-  border: 2px solid var(--color-gray-800-variant);
-}
-
 .color-harmony-card:hover {
-  padding: calc(var(--spacing-200) - 1px);
-  border: 2px solid var(--color-gray-250);
+  box-shadow: inset 0 0 0 2px var(--Palette-gray-200);
 }
 
-.color-harmony-card[aria-checked='true']:hover {
-  border-color: var(--color-gray-800-variant);
-  box-shadow: none;
+.color-harmony-card[aria-checked='true'] {
+  box-shadow: inset 0 0 0 2px var(--Palette-gray-800);
 }
 
 .color-harmony-card:focus-visible {
-  outline: 2px solid var(--color-focus-ring-strong);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-blue-800);
+  outline-offset: 3px;
 }
 
 .color-harmony-card-image {
   display: block;
   flex: 0 0 120px;
+  align-self: flex-start;
   width: 120px;
   height: 120px;
   border-radius: var(--Corner-radius-corner-radius-100);
@@ -103,7 +107,6 @@
 
 .color-harmony-card-content {
   gap: var(--spacing-200);
-  align-self: stretch;
 }
 
 .color-harmony-card-content > .color-harmony-card-palette {
@@ -112,17 +115,18 @@
 
 .color-harmony-card-text {
   gap: var(--spacing-100);
+  overflow-wrap: break-word;
 }
 
 .color-harmony-card-title {
-  color: var(--color-default-font);
+  color: var(--Palette-gray-900);
   font-size: var(--ax-body-s-size);
-  font-weight: var(--ax-heading-weight);
+  font-weight: 700;
   line-height: 20px;
 }
 
 .color-harmony-card-description {
-  color: var(--color-dark-gray);
+  color: var(--Palette-gray-700);
   font-size: var(--ax-body-xs-size);
   font-weight: var(--ax-body-weight);
   line-height: 1.3;
@@ -131,14 +135,14 @@
 .color-harmony-card-palette {
   display: flex;
   flex: 0 0 auto;
+  box-sizing: border-box;
   width: 124px;
   height: 24px;
   overflow: hidden;
   border: 0;
-  outline: 1px solid rgb(31 31 31 / 10%);
+  outline: 1px solid rgb(31 31 31 / 20%);
   outline-offset: -1px;
   border-radius: 6px;
-  box-sizing: border-box;
 }
 
 .color-harmony-card-palette-swatch {
@@ -150,9 +154,6 @@
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  align-items: stretch;
-  padding: 0;
-  overflow: hidden;
   background: var(--color-white);
 }
 
@@ -173,7 +174,7 @@
   width: 100%;
   max-width: none;
   height: 24px;
-  outline: 1px solid rgb(31 31 31 / 10%);
+  outline: 1px solid rgb(31 31 31 / 20%);
   outline-offset: -1px;
   border-radius: 16px 16px 0 0;
 }
@@ -186,10 +187,10 @@
 
 .color-harmony-modal-footer-content {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--spacing-300);
-  padding: var(--spacing-300) var(--spacing-300) var(--spacing-400);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-200);
+  padding: var(--spacing-300);
 }
 
 .color-harmony-modal-summary {
@@ -197,6 +198,7 @@
   align-items: center;
   gap: var(--spacing-100);
   min-width: 0;
+  padding-inline-end: var(--spacing-200);
 }
 
 .color-harmony-modal-summary-image {
@@ -209,25 +211,27 @@
 
 .color-harmony-modal-summary-name {
   overflow: hidden;
-  color: var(--color-gray-900);
+  color: var(--Palette-gray-900);
   font-size: var(--ax-body-s-size);
-  line-height: 1.3;
+  font-weight: 700;
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-
 .color-harmony-modal-confirm {
+  flex: 0 0 auto;
   min-width: 90px;
-  padding: 10px var(--spacing-400);
-  border: 1px solid transparent;
+  padding: 10px var(--spacing-350);
+  border: 0;
   border-radius: 24px;
   background: var(--S2-Buttons-Accent-Color-Default);
   color: var(--color-white);
   font: inherit;
-  font-size: 18px;
-  font-weight: var(--ax-heading-weight);
-  line-height: 22px;
+  font-size: var(--ax-body-s-size);
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -242,32 +246,46 @@
 
 @media (min-width: 600px) {
   .ax-color-modal-container:has(.color-harmony-modal) {
-    width: min(898px, calc(100vw - 2 * var(--spacing-500)));
-    max-width: 898px;
+    width: min(536px, calc(100vw - 2 * var(--spacing-500)));
+    max-width: 536px;
+    height: min(712px, calc(100vh - 2 * var(--spacing-500)));
+    max-height: none;
+    padding: 0;
   }
 
-  .color-harmony-modal {
-    max-height: calc(100vh - 2 * var(--spacing-500));
+  .ax-color-modal-container:has(.color-harmony-modal) .ax-color-modal-close {
+    top: -12px;
+    right: -12px;
+    box-shadow: 0 0 12px 0 rgb(0 0 0 / 16%);
   }
 
   .color-harmony-modal-header {
-    padding: var(--spacing-500) var(--spacing-500) var(--spacing-400);
+    padding: var(--spacing-400) var(--spacing-400) calc(var(--spacing-300) - var(--spacing-80));
   }
 
   .color-harmony-modal-cards {
-    padding: var(--spacing-75) var(--spacing-500) var(--spacing-400);
-  }
-
-  .color-harmony-modal-footer-content {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--spacing-400) var(--spacing-500);
+    padding: var(--spacing-80) var(--spacing-400) var(--spacing-400);
   }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1200px) {
+  .ax-color-modal-container:has(.color-harmony-modal) {
+    width: min(898px, calc(100vw - 2 * var(--spacing-500)));
+    max-width: 898px;
+    height: min(670px, calc(100vh - 2 * var(--spacing-500)));
+  }
+
+  .color-harmony-modal-header {
+    padding: var(--spacing-500) var(--spacing-500) calc(var(--spacing-400) - var(--spacing-80));
+  }
+
+  .color-harmony-modal-title {
+    font-size: 24px;
+    line-height: 28px;
+  }
+
   .color-harmony-modal-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: var(--spacing-80) var(--spacing-500) var(--spacing-400);
   }
 }
