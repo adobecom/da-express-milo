@@ -135,12 +135,15 @@ describe('color harmony modal content', () => {
     expect(tabStops()).to.deep.equal([-1, -1, 0]);
   });
 
-  it('uses one card column on mobile and two on larger screens', async () => {
+  it('uses one card column on mobile and tablet and two on desktop', async () => {
     const grid = view.element.querySelector('.color-harmony-modal-cards');
     await setViewport({ width: 375, height: 800 });
     expect(getComputedStyle(grid).gridTemplateColumns.split(' ')).to.have.length(1);
 
     await setViewport({ width: 1024, height: 800 });
+    expect(getComputedStyle(grid).gridTemplateColumns.split(' ')).to.have.length(1);
+
+    await setViewport({ width: 1440, height: 900 });
     expect(getComputedStyle(grid).gridTemplateColumns.split(' ')).to.have.length(2);
   });
 });
