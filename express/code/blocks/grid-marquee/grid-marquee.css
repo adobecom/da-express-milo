@@ -364,7 +364,7 @@ main .section .grid-marquee.pricing-page h1 {
   padding-bottom: var(--padding-bottom);
 
 }
-.grid-marquee.pricing-page .express-logo {
+.grid-marquee.pricing-page .icon.express-logo {
   padding: 0px 0px var(--spacing-300) 0px
 }
 
