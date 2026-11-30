@@ -1,0 +1,171 @@
+name: Visual Block Comparison
+
+on:
+  pull_request:
+    branches: [stage, main]
+    types: [labeled, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      blocks:
+        description: Comma-separated block names to compare
+        required: true
+        type: string
+      base:
+        description: Baseline branch
+        required: true
+        default: stage
+        type: string
+      branch:
+        description: Branch to compare (defaults to the selected workflow branch)
+        required: false
+        type: string
+
+concurrency:
+  group: visual-comparison-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Compare changed blocks
+    # The comparison CLI currently fetches both refs from this repository's
+    # origin and builds adobecom AEM preview URLs. Fork PRs therefore cannot
+    # produce a valid branch-side capture yet.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       contains(github.event.pull_request.labels.*.name, 'run-comparison') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'run-comparison'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref || inputs.base }}
+      BRANCH_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || inputs.branch || github.ref_name }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      REQUESTED_BLOCKS: ${{ inputs.blocks }}
+
+    steps:
+      - name: Checkout comparison tooling
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          # compare-branches.mjs fetches both refs and creates temporary
+          # worktrees, while block discovery diffs the exact PR commits.
+          fetch-depth: 0
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@cdca7365b2dadb8aad0a33bc7601856ffabcc48e
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            .claude/tools/comparison/package-lock.json
+            .claude/tools/qa-worktree/package-lock.json
+
+      - name: Select blocks
+        id: blocks
+        shell: bash
+        run: |
+          set -euo pipefail
+          selected="$RUNNER_TEMP/comparison-blocks.txt"
+          candidates="$RUNNER_TEMP/comparison-block-candidates.txt"
+          : > "$candidates"
+
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            tr ',' '\n' <<< "$REQUESTED_BLOCKS" >> "$candidates"
+          else
+            git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA" -- express/code/blocks \
+              | awk -F/ 'NF >= 5 { print $4 }' >> "$candidates"
+          fi
+
+          : > "$selected"
+          while IFS= read -r candidate; do
+            block="$(printf '%s' "$candidate" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+            [[ -z "$block" ]] && continue
+            if [[ ! "$block" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+              echo "::error title=Invalid block name::$block"
+              exit 1
+            fi
+            printf '%s\n' "$block" >> "$selected"
+          done < "$candidates"
+
+          sort -u -o "$selected" "$selected"
+          count="$(wc -l < "$selected" | xargs)"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "file=$selected" >> "$GITHUB_OUTPUT"
+
+          if [[ "$count" == "0" ]]; then
+            echo "::notice title=Visual comparison skipped::No directly changed block directories were found. Use workflow_dispatch to name blocks affected by shared code."
+          else
+            echo "Selected $count block(s):"
+            sed 's/^/  - /' "$selected"
+          fi
+
+      - name: Install comparison dependencies
+        if: steps.blocks.outputs.count != '0'
+        run: |
+          npm ci --prefix .claude/tools/comparison --no-fund --prefer-offline
+          npm ci --prefix .claude/tools/qa-worktree --no-fund --prefer-offline
+          npm install --global @adobe/aem-cli@16.19.1 --no-fund --no-audit
+
+      - name: Install Chromium
+        if: steps.blocks.outputs.count != '0'
+        run: .claude/tools/qa-worktree/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Clone English content
+        if: steps.blocks.outputs.count != '0'
+        # Page discovery scans this ignored content tree. The AEM CLI can clone
+        # this repository's public content without IMS credentials.
+        run: aem content clone --path=/express --yes
+
+      - name: Compare blocks
+        if: steps.blocks.outputs.count != '0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/comparison-results"
+
+          {
+            echo "## Visual block comparison"
+            echo
+            echo "Compared \`$BASE_REF\` with \`$BRANCH_REF\` in element mode. Visual differences are review signals; only execution failures fail this job."
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          while IFS= read -r block; do
+            result="$RUNNER_TEMP/comparison-results/$block.json"
+            report=".qa-screendiff/$block/report.html"
+
+            echo "Comparing $block on $BASE_REF vs $BRANCH_REF"
+            node .claude/tools/comparison/compare-branches.mjs \
+              --block="$block" \
+              --base="$BASE_REF" \
+              --branch="$BRANCH_REF" \
+              --mode=element \
+              --timeout=120 > "$result"
+
+            node .claude/tools/comparison/package-report.mjs \
+              --input="$result" \
+              --output="$report"
+
+            jq -r '
+              "### `\(.block)`", "",
+              "| Pages | Identical | Minor | Major | Broke on branch | Both errored | Missing |",
+              "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+              "| \(.stats.total) | \(.stats.identical) | \(.stats.minor) | \(.stats.major) | \(.stats.branchOnly404) | \(.stats.bothErrored) | \(.stats.missing) |",
+              "", "<details><summary>Comparison narrative</summary>", "", "```text",
+              .narrative, "```", "", "</details>", ""
+            ' "$result" >> "$GITHUB_STEP_SUMMARY"
+          done < "${{ steps.blocks.outputs.file }}"
+
+      - name: Upload comparison reports
+        if: always() && steps.blocks.outputs.count != '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-comparison-${{ github.event.pull_request.number || github.run_number }}
+          path: .qa-screendiff/
+          retention-days: 30
+          if-no-files-found: warn
