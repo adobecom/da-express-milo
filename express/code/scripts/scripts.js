@@ -540,6 +540,12 @@ const listenAlloy = () => {
   }, 3000);
 };
 
+export function getAdobeHomeRedirect(hostname, pathname, isErrorPage, country) {
+  const isAdobeOrigin = /^(www|color|print)\.(stage\.)?adobe\.com$/.test(hostname);
+  if (country !== 'cn' || !isAdobeOrigin || pathname.startsWith('/cn') || isErrorPage) return '';
+  return hostname.includes('stage') ? 'https://www.stage.adobe.com/cn' : 'https://www.adobe.com/cn';
+}
+
 async function loadPage() {
   const {
     loadArea,
@@ -604,11 +610,14 @@ async function loadPage() {
   }
 
   /* region based redirect to CN homepage */
-  const isAdobeOrigin = /^(www|color|print)\.(stage\.)?adobe\.com$/.test(window.location.hostname);
   import('./utils/location-utils.js').then(({ getCountry }) => getCountry()).then((country) => {
-    if (country === 'cn' && isAdobeOrigin && !window.location.pathname.startsWith('/cn') && !window.isErrorPage) {
-      window.location.href = window.location.hostname.includes('stage') ? 'https://www.stage.adobe.com/cn' : 'https://www.adobe.com/cn';
-    }
+    const redirect = getAdobeHomeRedirect(
+      window.location.hostname,
+      window.location.pathname,
+      window.isErrorPage,
+      country,
+    );
+    if (redirect) window.location.href = redirect;
   });
 
   document.head.querySelectorAll('meta').forEach((meta) => {
