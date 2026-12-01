@@ -196,7 +196,7 @@ export async function getTrackingAppendedURL(url, options = {}) {
   experimentStatus === 'active' && setParams('expid', `${experiment.id}-${experiment.selectedVariant}`);
 
   appending.search = urlParams.toString();
-  return decodeURIComponent(appendEventIntent(appending.toString()));
+  return decodeURIComponent(appending.toString());
 }
 
 export default async function trackBranchParameters(links) {
@@ -215,7 +215,7 @@ export default async function trackBranchParameters(links) {
         return new Promise((r) => r(''));
       }
       return getTrackingAppendedURL(btnUrl, { placement, isSearchOverride }).then((url) => {
-        a.href = url;
+        a.href = a.closest('.ax-columns.marquee') ? appendEventIntent(url) : url;
       });
     }
     // eslint-disable-next-line no-promise-executor-return

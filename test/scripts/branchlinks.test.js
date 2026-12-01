@@ -176,6 +176,7 @@ describe('branchlinks trackBranchParameteres', () => {
           const link = createTag('a', {
             href: `https://adobesparkpost.app.link/test-create?source=hero${task === 'flyer' ? '&eventIntent=false' : ''}#editor`,
           }, 'Create now');
+          createTag('div', { class: 'ax-columns marquee' }).append(link);
 
           await trackBranchParameters([link]);
           const destination = new URL(link.href);
@@ -196,6 +197,7 @@ describe('branchlinks trackBranchParameteres', () => {
       it(`does not add event intent on ${pathname}`, async () => {
         window.history.replaceState(null, '', pathname);
         const link = createTag('a', { href: 'https://adobesparkpost.app.link/test-create' });
+        createTag('div', { class: 'ax-columns marquee' }).append(link);
 
         await trackBranchParameters([link]);
 
@@ -210,11 +212,38 @@ describe('branchlinks trackBranchParameteres', () => {
       });
       const otherLink = createTag('a', { href: 'https://example.com/create?source=hero' });
       const otherHref = otherLink.href;
+      createTag('div', { class: 'ax-columns marquee' }).append(optedOut, otherLink);
 
       await trackBranchParameters([optedOut, otherLink]);
 
       expect(optedOut.href).to.equal('https://adobesparkpost.app.link/test-create?source=hero');
       expect(otherLink.href).to.equal(otherHref);
+    });
+
+    ['flyer', 'poster'].forEach((task) => {
+      it(`does not add event intent outside the hero on the ${task} event page`, async () => {
+        window.history.replaceState(null, '', `/express/create/${task}/event`);
+        const otherLinks = ['banner', 'hover-cards', 'ax-columns', 'ax-marquee'].map((className) => {
+          const link = createTag('a', {
+            href: 'https://adobesparkpost.app.link/test-create?source=other#editor',
+          }, 'Create now');
+          createTag('div', { class: className }).append(link);
+          return link;
+        });
+        otherLinks.push(createTag('a', { href: 'https://adobesparkpost.app.link/test-create' }));
+
+        await trackBranchParameters(otherLinks);
+
+        otherLinks.forEach((link) => {
+          const destination = new URL(link.href);
+          expect(destination.searchParams.has('eventIntent')).to.be.false;
+          expect(destination.searchParams.get('locale')).to.equal('en-US');
+        });
+        expect(new URL(otherLinks[0].href).searchParams.get('source')).to.equal('other');
+        expect(new URL(otherLinks[0].href).hash).to.equal('#editor');
+        const destination = await getTrackingAppendedURL('https://example.com/create');
+        expect(new URL(destination).searchParams.has('eventIntent')).to.be.false;
+      });
     });
   });
   it('skips adding params for links with disable flag', () => {
