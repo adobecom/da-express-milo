@@ -9,6 +9,12 @@ class ColorExploreBlock {
     // Spectrum <sp-picker> whose <sp-menu-item>s are hidden until it is opened.
     this.desktopFilters = this.block.locator('.filters-desktop');
     this.filterDropdowns = this.desktopFilters.locator('.filter-dropdown');
+
+    // Rendered palette/gradient cards (populated dynamically from Kuler API).
+    this.cards = this.block.locator('.color-card');
+    this.cardNames = this.block.locator('.color-card-name');
+    this.cardVisuals = this.block.locator('.color-card-visual');
+    this.cardActionBtns = this.block.locator('.color-card-action-btn');
   }
 
   // WebKit is consistently slower than Chromium/Firefox to finish decorating

@@ -59,6 +59,15 @@ test.describe('ColorExploreBlock Test Suite', () => {
         }
         if (iEl.text) await expect(locator).toContainText(iEl.text);
       }
+
+      // Verify dynamic Kuler palette cards structurally rather than by live titles.
+      const expectedCards = data.expectedCardCount || 24;
+      await expect(block.cards).toHaveCount(expectedCards, { timeout: 15000 });
+      await expect(block.cards.first()).toBeVisible();
+      await expect(block.cardVisuals).toHaveCount(expectedCards);
+      await expect(block.cardNames).toHaveCount(expectedCards);
+      await expect(block.cardNames.first()).not.toBeEmpty();
+      await expect(block.cardActionBtns).toHaveCount(expectedCards * 2);
     });
 
     await test.step('step-3: Open desktop filter dropdowns and verify items', async () => {
