@@ -119,13 +119,19 @@ describe('createColorDataService', () => {
     };
     const nextOlder = { ...older, id: 'next-older' };
     const exploreThemes = sinon.stub()
-      .onFirstCall().resolves({ themes: [newer], hasNextPage: true })
-      .onSecondCall().resolves({ themes: [older], hasNextPage: false });
+      .onFirstCall()
+      .resolves({ themes: [newer], hasNextPage: true })
+      .onSecondCall()
+      .resolves({ themes: [older], hasNextPage: false });
     const searchThemes = sinon.stub()
-      .onCall(0).resolves({ themes: [newer], hasNextPage: true })
-      .onCall(1).resolves({ themes: [older], hasNextPage: true })
-      .onCall(2).resolves({ themes: [newer], hasNextPage: true })
-      .onCall(3).resolves({ themes: [nextOlder], hasNextPage: false });
+      .onCall(0)
+      .resolves({ themes: [newer], hasNextPage: true })
+      .onCall(1)
+      .resolves({ themes: [older], hasNextPage: true })
+      .onCall(2)
+      .resolves({ themes: [newer], hasNextPage: true })
+      .onCall(3)
+      .resolves({ themes: [nextOlder], hasNextPage: false });
     sinon.stub(serviceManager, 'getProvider').resolves({ exploreThemes, searchThemes });
 
     const service = createColorDataService({ variant: 'palettes' });

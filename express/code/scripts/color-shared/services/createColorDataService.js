@@ -152,9 +152,12 @@ export function createColorDataService(config) {
         typeof createdAt === 'number'
         || (typeof createdAt === 'string' && createdAt.trim() !== '')
       ) && Number.isFinite(numericTimestamp);
-      const timestamp = hasNumericTimestamp
-        ? (numericTimestamp < 1e12 ? numericTimestamp * 1000 : numericTimestamp)
-        : Date.parse(createdAt);
+      let timestamp;
+      if (hasNumericTimestamp) {
+        timestamp = numericTimestamp < 1e12 ? numericTimestamp * 1000 : numericTimestamp;
+      } else {
+        timestamp = Date.parse(createdAt);
+      }
 
       if (!Number.isFinite(timestamp)) {
         invalidDates += 1;
