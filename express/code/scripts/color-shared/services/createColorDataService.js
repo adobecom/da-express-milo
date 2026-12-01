@@ -6,6 +6,10 @@ import {
   themesToGradients,
 } from '../../../libs/services/providers/transforms.js';
 
+// Temporary Explore mitigation; the Libraries page uses a separate data service.
+const PALETTE_EXPLORE_CUTOFF = Date.parse('2026-11-01T00:00:00Z');
+const MAX_PALETTE_SCAN_PAGES = 10;
+
 export const PALETTE_10_COLORS_MODAL = {
   id: 'palette-1',
   name: 'Eternal Sunshine of the Spotless Mind',
@@ -137,6 +141,63 @@ export function createColorDataService(config) {
     ));
   }
 
+  function filterExploreThemes(items) {
+    if (config.variant !== 'palettes') return items;
+
+    let invalidDates = 0;
+    const visible = items.filter((item) => {
+      const createdAt = item?.createdAt;
+      const numericTimestamp = Number(createdAt);
+      const hasNumericTimestamp = (
+        typeof createdAt === 'number'
+        || (typeof createdAt === 'string' && createdAt.trim() !== '')
+      ) && Number.isFinite(numericTimestamp);
+      let timestamp;
+      if (hasNumericTimestamp) {
+        timestamp = numericTimestamp < 1e12 ? numericTimestamp * 1000 : numericTimestamp;
+      } else {
+        timestamp = Date.parse(createdAt);
+      }
+
+      if (!Number.isFinite(timestamp)) {
+        invalidDates += 1;
+        return false;
+      }
+      return timestamp < PALETTE_EXPLORE_CUTOFF;
+    });
+    if (invalidDates) {
+      window.lana?.log(
+        `[DataService] Excluded ${invalidDates} palettes with invalid creation dates`,
+        { tags: 'color-explore,data-service', severity: 'warning' },
+      );
+    }
+    return visible;
+  }
+
+  async function fetchVisibleThemePage(fetchPage, startPage = 1) {
+    let page = startPage;
+    let raw = await fetchPage(page);
+    let responseItems = raw?.themes || raw?.items || (Array.isArray(raw) ? raw : null);
+    let items = Array.isArray(responseItems) ? filterExploreThemes(responseItems) : responseItems;
+
+    while (config.variant === 'palettes' && Array.isArray(responseItems)
+      && responseItems.length > 0 && items.length === 0 && raw?.hasNextPage) {
+      if (page - startPage + 1 >= MAX_PALETTE_SCAN_PAGES) {
+        window.lana?.log('[DataService] Palette scan stopped before finding eligible themes', {
+          tags: 'color-explore,data-service',
+          severity: 'warning',
+        });
+        break;
+      }
+      page += 1;
+      raw = await fetchPage(page);
+      responseItems = raw?.themes || raw?.items || (Array.isArray(raw) ? raw : null);
+      items = Array.isArray(responseItems) ? filterExploreThemes(responseItems) : responseItems;
+    }
+
+    return { raw, items, page };
+  }
+
   async function fetch(filters = {}) {
     if (cache && !filters.forceRefresh) {
       return cache;
@@ -165,10 +226,13 @@ export function createColorDataService(config) {
               return data;
             }
           } else if (config.variant === 'strips' || config.variant === 'palettes') {
-            raw = await kuler.exploreThemes({ filter: 'public', sort: 'create_time', time: 'all' });
+            const result = await fetchVisibleThemePage((page) => kuler.exploreThemes({
+              filter: 'public', sort: 'create_time', time: 'all', ...(page > 1 ? { page } : {}),
+            }));
+            ({ raw } = result);
             // eslint-disable-next-line no-console
             console.log('[DataService] Kuler themes raw response:', raw);
-            const items = raw?.themes || raw?.items || (Array.isArray(raw) ? raw : null);
+            const { items } = result;
             if (Array.isArray(items) && items.length > 0) {
               const data = ensurePaletteColors(withDerivedMeta(themesToGradients(items)));
               // eslint-disable-next-line no-console
@@ -231,10 +295,13 @@ export function createColorDataService(config) {
             return _searchResults;
           }
         } else {
-          raw = await kuler.searchThemes(query, { ...searchOptions, page: 1 });
+          const result = await fetchVisibleThemePage(
+            (page) => kuler.searchThemes(query, { ...searchOptions, page }),
+          );
+          ({ raw } = result);
+          _searchPage = result.page;
           _searchHasNextPage = !!raw?.hasNextPage;
-          const items = raw?.themes || raw?.items
-            || (Array.isArray(raw) ? raw : null);
+          const { items } = result;
           if (Array.isArray(items) && items.length > 0) {
             _searchResults = ensurePaletteColors(withDerivedMeta(themesToGradients(items)));
             return _searchResults;
@@ -271,10 +338,14 @@ export function createColorDataService(config) {
           _searchResults = [..._searchResults, ...newItems];
         }
       } else {
-        raw = await kuler.searchThemes(_searchQuery, { ..._searchOpts, page: _searchPage });
+        const result = await fetchVisibleThemePage(
+          (page) => kuler.searchThemes(_searchQuery, { ..._searchOpts, page }),
+          _searchPage,
+        );
+        ({ raw } = result);
+        _searchPage = result.page;
         _searchHasNextPage = !!raw?.hasNextPage;
-        const items = raw?.themes || raw?.items
-          || (Array.isArray(raw) ? raw : null);
+        const { items } = result;
         if (Array.isArray(items) && items.length > 0) {
           const newItems = ensurePaletteColors(withDerivedMeta(themesToGradients(items)));
           _searchResults = [..._searchResults, ...newItems];
@@ -331,6 +402,9 @@ export function createColorDataService(config) {
     if (!kuler) return null;
     const raw = await kuler.getTheme(id);
     if (!raw) return null;
+    if (config.variant === 'palettes' && filterExploreThemes([raw]).length === 0) {
+      return null;
+    }
     const item = themeToGradient(raw);
     return withDerivedMeta([ensurePaletteColors([item])[0]])[0] ?? null;
   }

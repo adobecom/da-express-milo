@@ -28,6 +28,7 @@ const themes = [
   { id: 'nala-palette-24-86', name: 'Nala additional palette' },
 ].map((theme) => ({
   ...theme,
+  createdAt: '2026-10-01T00:00:00Z',
   swatches: ['264653', '2A9D8F', 'E9C46A', 'F4A261', 'E76F51'].map((hex) => ({ hex })),
 }));
 
