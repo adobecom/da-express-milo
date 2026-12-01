@@ -43,6 +43,8 @@
   "color-image-contrast-checker-analysis-error": "Unable to analyze this image. Check that WebGL is enabled and try again.",
   "color-image-contrast-checker-save-error": "Unable to save the analysis. Please try again.",
   "color-image-contrast-checker-saved": "Image contrast analysis downloaded.",
+  "color-image-contrast-checker-information": "Information",
+  "color-image-contrast-checker-tooltip": "Tooltip",
   "color-image-upload-button": "Upload your image",
   "color-image-upload-dragdrop": "Or drag and drop here",
   "color-image-upload-file-hint": "PNG, JPEG or WebP, up to 40 MiB",

@@ -134,10 +134,13 @@ html.icc-scroll-lock body {
   max-inline-size: 100%;
 }
 
-.color-image-contrast-checker .icc-suggestions p {
+.color-image-contrast-checker .icc-suggestions h2 {
   margin: 0;
+  font-family: inherit;
   font-size: var(--ax-body-s-size);
   font-weight: var(--ax-body-weight-bold);
+  line-height: inherit;
+  color: inherit;
 }
 
 .color-image-contrast-checker .icc-sample-list {
@@ -285,20 +288,11 @@ html.icc-scroll-lock body {
 
 .color-image-contrast-checker .icc-help {
   display: inline;
-  inline-size: auto;
-  block-size: auto;
-  padding: 0;
-  background: none;
-  border: none;
-  border-block-end: 1px dotted currentcolor;
   font: inherit;
   color: var(--Alias-content-typography-Body);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
   cursor: default;
-}
-
-/* Tooltip triggers stay plain text on hover, matching the other Express tooltips. */
-.color-image-contrast-checker .icc-help:hover {
-  background: none;
 }
 
 .color-image-contrast-checker .color-action-button .icon {
@@ -599,12 +593,8 @@ html.icc-scroll-lock body {
 }
 
 .color-image-contrast-checker .icc-legend-card .icc-help {
-  border-block-end: none;
   font-weight: 500;
   line-height: 20px;
-  text-align: start;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
   overflow-wrap: anywhere;
 }
 
@@ -670,6 +660,9 @@ html.icc-scroll-lock body {
 
 .color-image-contrast-checker .icc-mini-items {
   display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   flex-wrap: wrap;
   gap: var(--spacing-300);
 }

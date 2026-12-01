@@ -82,9 +82,9 @@ function button(value, action, iconName) {
 
 function createView(content, strings, id, onColorChange) {
   const tips = [];
-  const help = (value, explanation) => {
-    const trigger = button(value);
-    trigger.classList.add('icc-help');
+  // Tooltip triggers are focusable text, not buttons: they only reveal a description.
+  const help = (value, explanation, attributes = {}) => {
+    const trigger = label('span', 'icc-help', value, { tabindex: '0', ...attributes });
     tips.push({ target: trigger, content: explanation });
     return trigger;
   };
@@ -100,10 +100,7 @@ function createView(content, strings, id, onColorChange) {
   const left = createTag('div', { class: 'icc-controls-left' });
   const right = createTag('div', { class: 'icc-controls-right' });
   const color = createTag('div', { class: 'icc-color' });
-  const colorHelp = label('span', 'icc-help', strings.colorSpace, {
-    id: `${id}-color`, tabindex: '0',
-  });
-  tips.push({ target: colorHelp, content: strings.colorSpaceHelp });
+  const colorHelp = help(strings.colorSpace, strings.colorSpaceHelp, { id: `${id}-color` });
   const items = [
     { value: 'srgb', label: strings.srgb },
     { value: 'display-p3', label: strings.p3 },
@@ -136,8 +133,9 @@ function createView(content, strings, id, onColorChange) {
   fill.tabIndex = -1;
   zoom.append(fit, fill);
   tips.push({ target: fit, content: strings.fit }, { target: fill, content: strings.fill });
+  // Focusable only while zoomed content scrolls (see resize()).
   const comparison = createTag('div', {
-    class: 'icc-comparison', tabindex: '0', role: 'region', 'aria-label': strings.comparison,
+    class: 'icc-comparison', role: 'region', 'aria-label': strings.comparison,
   });
   const analysisFrame = createTag('div', { class: 'icc-frame' });
   const originalFrame = createTag('div', { class: 'icc-frame' });
@@ -154,13 +152,14 @@ function createView(content, strings, id, onColorChange) {
   workspace.append(controls, comparisonRow, footer);
   main.append(copy, workspace);
 
-  const aside = createTag('aside', { class: 'icc-legend', 'aria-label': strings.legend });
+  // Legends are headed sections, not landmarks.
+  const aside = createTag('div', { class: 'icc-legend' });
   const fullLegend = createTag('div', { class: 'icc-legend-full' });
   fullLegend.append(label('h2', '', strings.legend));
   const cards = createTag('div', { class: 'icc-legend-cards' });
-  const miniLegend = createTag('aside', { class: 'icc-legend-mini', 'aria-label': strings.legend });
+  const miniLegend = createTag('div', { class: 'icc-legend-mini' });
   miniLegend.append(label('h2', '', strings.legend));
-  const miniItems = createTag('div', { class: 'icc-mini-items' });
+  const miniItems = createTag('ul', { class: 'icc-mini-items' });
   ['green', 'blue', 'dark'].forEach((kind) => {
     const status = strings[{ green: 'passes', blue: 'partial', dark: 'fails' }[kind]];
     const swatch = createTag('span', { class: 'icc-swatch', 'aria-hidden': 'true' });
@@ -200,10 +199,12 @@ function createView(content, strings, id, onColorChange) {
     if (kind !== 'dark') {
       cards.append(createTag('span', { class: 'icc-legend-divider', 'aria-hidden': 'true' }));
     }
-    const miniItem = createTag('span', {
-      class: `icc-mini-item icc-${kind}`, role: 'group', 'aria-label': strings[kind],
-    });
-    miniItem.append(swatch.cloneNode(true), label('span', 'icc-badge', status));
+    const miniItem = createTag('li', { class: `icc-mini-item icc-${kind}` });
+    miniItem.append(
+      swatch.cloneNode(true),
+      label('span', 'visually-hidden', `${strings[kind]}:`),
+      label('span', 'icc-badge', status),
+    );
     miniItems.append(miniItem);
   });
   fullLegend.append(cards);
@@ -211,13 +212,24 @@ function createView(content, strings, id, onColorChange) {
   const accuracy = createTag('div', { class: 'icc-accuracy' });
   const accuracyCopy = createTag('div', { class: 'icc-accuracy-copy' });
   accuracyCopy.append(...content.accuracy.childNodes);
-  accuracy.append(legendIcon('info', 20), accuracyCopy);
+  const info = legendIcon('info', 20);
+  if (strings.information) {
+    info.removeAttribute('aria-hidden');
+    if (info.tagName === 'IMG') info.alt = strings.information;
+    else {
+      info.setAttribute('role', 'img');
+      info.setAttribute('aria-label', strings.information);
+    }
+  }
+  accuracy.append(info, accuracyCopy);
   aside.append(fullLegend, accuracy);
   panel.append(main, aside, miniLegend);
   const dialog = createTag('dialog', {
     class: 'color-image-contrast-checker icc-dialog', 'aria-label': strings.comparison,
   });
+  const status = createTag('div', { class: 'visually-hidden', role: 'status' });
   return {
+    status,
     panel,
     controls,
     left,
@@ -267,7 +279,6 @@ export default async function decorate(block) {
     sampleButtons.forEach((sample) => {
       const active = sample === selected;
       sample.classList.toggle('is-selected', active);
-      sample.setAttribute('aria-pressed', String(active));
     });
   };
   let destroyed = false;
@@ -280,18 +291,36 @@ export default async function decorate(block) {
   const downloads = new Map();
   const media = window.matchMedia('(min-width: 700px)');
   let uploadStrings = IMAGE_UPLOAD_DEFAULTS;
+  let announceTimer;
+  // The block's own live region follows the modal dialog, whose open state makes the
+  // document-level live region inert; it is the single announcement for each update.
+  const announce = (message, priority = 'polite') => {
+    if (!view || destroyed) return;
+    const host = view.dialog.open ? view.dialog : block;
+    if (view.status.parentElement !== host) host.append(view.status);
+    view.status.setAttribute('aria-live', priority);
+    view.status.textContent = '';
+    clearTimeout(announceTimer);
+    announceTimer = setTimeout(() => { view.status.textContent = message; }, 100);
+  };
+  const toast = async (message, variant, current = () => !destroyed) => {
+    const { showExpressToast } = await import('../../scripts/color-shared/spectrum/components/express-toast.js');
+    if (!current()) return null;
+    announce(message, variant === 'negative' ? 'assertive' : 'polite');
+    return showExpressToast({ message, variant, announce: false });
+  };
   const report = async (error, message) => {
     window.lana?.log(`Image contrast: ${error.message}`, {
       tags: 'color-image-contrast-checker', severity: 'error',
     });
-    const { showExpressToast } = await import('../../scripts/color-shared/spectrum/components/express-toast.js');
-    showExpressToast({ message, variant: 'negative' });
+    await toast(message, 'negative');
   };
   const syncLoadingOverlay = () => {
     if (!loadingOverlay || destroyed) return;
     const active = block.classList.contains('is-loading');
     const parent = active && view.dialog.open ? view.dialog : document.body;
     if (loadingOverlay.parentElement !== parent) parent.append(loadingOverlay);
+    if (active && !loadingOverlay.classList.contains('is-loading')) announce(strings.analyzingImage);
     loadingOverlay.classList.toggle('is-loading', active);
     // Freeze the document behind either transition without moving its scroll position.
     setPageScrollLock(block, active || view.dialog.open);
@@ -305,7 +334,7 @@ export default async function decorate(block) {
       if (value && view.dialog.open
         && (document.activeElement === view.save
           || view.selector.element.contains(document.activeElement))) {
-        view.comparison.focus({ preventScroll: true });
+        view.expand.focus({ preventScroll: true });
       }
       view.save.disabled = value || !ready;
       view.selector.setDisabled(value);
@@ -379,6 +408,11 @@ export default async function decorate(block) {
     // Floor so fitted images never overflow the shared scroller by a sub-pixel.
     view.panel.style.setProperty('--icc-image-width', `${Math.floor(source.width * scale)}px`);
     view.panel.style.setProperty('--icc-image-height', `${Math.floor(source.height * scale)}px`);
+    // Only a zoomed, scrollable comparison needs a keyboard stop for arrow-key scrolling.
+    const scrollable = mode === 'fill' && (comparison.scrollWidth > comparison.clientWidth
+      || comparison.scrollHeight > comparison.clientHeight);
+    if (scrollable) comparison.tabIndex = 0;
+    else comparison.removeAttribute('tabindex');
   };
   const scheduleResize = () => {
     cancelAnimationFrame(resizeFrame);
@@ -404,7 +438,7 @@ export default async function decorate(block) {
       bubbles: true, detail: { width: source.width, height: source.height, colorSpace },
     }));
   };
-  const analyze = (announce = true) => {
+  const analyze = (notify = true) => {
     ready = false;
     view.save.disabled = true;
     renderer.render(source, colorSpace);
@@ -412,7 +446,7 @@ export default async function decorate(block) {
     view.selector.setValue(colorSpace);
     view.save.disabled = block.classList.contains('is-loading');
     resize();
-    if (announce) announceReady();
+    if (notify) announceReady();
   };
   const close = () => {
     if (!view?.dialog.open) return;
@@ -461,6 +495,7 @@ export default async function decorate(block) {
     detachDrag?.();
     resizeObserver?.disconnect();
     cancelAnimationFrame(resizeFrame);
+    clearTimeout(announceTimer);
     downloads.forEach((timer, url) => {
       clearTimeout(timer);
       URL.revokeObjectURL(url);
@@ -530,12 +565,11 @@ export default async function decorate(block) {
       view.comparisonRow.classList.remove('is-recalculating');
       await wait(RECALC_FADE_MS);
       if (!current() || !strings.colorSpaceUpdated) return;
-      const { showExpressToast } = await import('../../scripts/color-shared/spectrum/components/express-toast.js');
-      if (!current()) return;
-      showExpressToast({
-        message: strings.colorSpaceUpdated.replace('{colorSpace}', colorSpaceLabel(strings, colorSpace)),
-        variant: 'positive',
-      });
+      await toast(
+        strings.colorSpaceUpdated.replace('{colorSpace}', colorSpaceLabel(strings, colorSpace)),
+        'positive',
+        current,
+      );
     });
     const upload = createTag('div', { class: 'icc-upload', role: 'region', 'aria-label': strings.landingAria });
     background = createTag('div', {
@@ -603,7 +637,10 @@ export default async function decorate(block) {
       }
     };
     dropzone = createUploadDropzone({
-      strings: uploadStrings, loadingText: strings.analyzingImage, onFileSelected: load,
+      strings: uploadStrings,
+      loadingText: strings.analyzingImage,
+      onFileSelected: load,
+      labelFromContent: true,
     });
     upload.append(dropzone.container);
     const buildSample = ({ picture: authored, template }) => {
@@ -623,7 +660,6 @@ export default async function decorate(block) {
       const sample = button(description
         ? `${strings.useThisImage}: ${description}` : strings.useThisImage);
       sample.classList.add('icc-sample');
-      sample.setAttribute('aria-pressed', 'false');
       sampleButtons.push(sample);
       const preview = picture.cloneNode(true);
       const previewImage = preview.querySelector('img');
@@ -656,7 +692,7 @@ export default async function decorate(block) {
       return sample;
     };
     const suggestions = createTag('div', { class: 'icc-suggestions' });
-    suggestions.append(label('p', '', strings.noImageTryOurs));
+    suggestions.append(label('h2', '', strings.noImageTryOurs));
     const samples = createTag('div', { class: 'icc-sample-list' });
     suggestions.append(samples);
     // Show suggestions only once they hold a sample (template-only rows wait for the search).
@@ -685,9 +721,12 @@ export default async function decorate(block) {
     });
     const dragOverlay = buildDragOverlay(strings);
     loadingOverlay = buildLoadingOverlay({ uploadingImage: strings.analyzingImage });
+    // Visual only: its always-rendered text never changes, so the block announces it instead.
+    loadingOverlay.removeAttribute('aria-live');
+    loadingOverlay.setAttribute('aria-hidden', 'true');
     [dragOverlay, loadingOverlay].forEach((overlay) => overlay.classList.add('icc-overlay'));
     document.body.append(dragOverlay, loadingOverlay);
-    block.replaceChildren(upload, view.panel, view.dialog);
+    block.replaceChildren(upload, view.panel, view.dialog, view.status);
     block.closest('.section').prepend(background);
     detachDrag = attachImageDragHandlers(block, dropzone, dragOverlay, loadingOverlay, destroy);
     arrange();
@@ -716,7 +755,8 @@ export default async function decorate(block) {
           view.dialog.showModal();
           syncLoadingOverlay();
           arrange();
-          view.left.querySelector('button, [tabindex="0"]').focus();
+          // Keep focus (and screen-reader position) on the control that opened the dialog.
+          view.expand.focus();
         }
       }
       if (action === 'fit' || action === 'fill') {
@@ -768,9 +808,8 @@ export default async function decorate(block) {
             URL.revokeObjectURL(url);
             downloads.delete(url);
           }, 1000));
-          const { showExpressToast } = await import('../../scripts/color-shared/spectrum/components/express-toast.js');
           if (!destroyed && version === generation) {
-            showExpressToast({ message: strings.saved, variant: 'positive' });
+            await toast(strings.saved, 'positive', () => !destroyed && version === generation);
           }
         } catch (error) {
           await report(error, strings.saveError);
@@ -846,11 +885,14 @@ export default async function decorate(block) {
         content: description,
         placement: 'top',
         dismissOnActivate: !target.classList.contains('icc-help'),
+        descriptionPrefix: strings.tooltip,
       });
       if (destroyed) tip.destroy();
       else {
         tooltips.push(tip);
         tooltipTargets.set(target, tip);
+        // Read only as the target's description, not as stray text when browsing the panel.
+        tip.element.setAttribute('aria-hidden', 'true');
         view.panel.append(tip.element);
       }
     }));

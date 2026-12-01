@@ -331,7 +331,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     window.placeholders['color-image-contrast-checker-color-space'] = 'Author color space';
     expect((await loadUploadStrings()).uploadButtonText).to.equal('Author upload label');
     expect((await loadStrings()).colorSpace).to.equal('Author color space');
-    expect(Object.keys(PLACEHOLDER_KEY_MAP)).to.have.length(45);
+    expect(Object.keys(PLACEHOLDER_KEY_MAP)).to.have.length(47);
     await setup();
     expect(block.querySelector('.image-upload-dropzone-upload-label').textContent)
       .to.equal('Author upload label');
@@ -770,7 +770,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
       const input = block.querySelector('input[type="file"]');
       Object.defineProperty(input, 'files', { value: [file], configurable: true });
       input.dispatchEvent(new Event('change', { bubbles: true }));
-      expect(document.activeElement).to.equal(block.querySelector('.icc-comparison'));
+      expect(document.activeElement === block.querySelector('[data-action="expand"]')).to.equal(true);
       expect(block.querySelector('dialog').open).to.equal(true);
       await waitFor(() => checker.getAttribute('aria-busy') === 'false');
       expect(block.querySelector('dialog').contains(document.activeElement)).to.equal(true);
@@ -829,7 +829,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     expect(getComputedStyle(overlay).opacity).to.equal('0');
     expect(getComputedStyle(overlay).pointerEvents).to.equal('none');
     expect(block.classList.contains('has-image')).to.equal(false);
-    expect(samples.map((sample) => sample.getAttribute('aria-pressed')))
+    expect(samples.map((sample) => String(sample.classList.contains('is-selected'))))
       .to.deep.equal(['false', 'false']);
   });
 
@@ -874,13 +874,14 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
       .querySelectorAll('button,select,[tabindex="0"]')]
       .filter((element) => element.tabIndex >= 0 && element.getClientRects().length)
       .map((element) => element.dataset.action || element.tagName.toLowerCase());
-    expect(controls().slice(0, 7)).to.deep.equal([
-      'span', 'button', 'replace', 'save', 'expand', 'fit', 'div',
+    expect(controls().slice(0, 6)).to.deep.equal([
+      'span', 'button', 'replace', 'save', 'expand', 'fit',
     ]);
+    expect(block.querySelector('.icc-comparison').hasAttribute('tabindex')).to.equal(false);
     await setViewport({ width: 375, height: 800 });
     await waitFor(() => controls()[0] === 'replace');
-    expect(controls().slice(0, 7)).to.deep.equal([
-      'replace', 'expand', 'span', 'button', 'fit', 'div', 'save',
+    expect(controls().slice(0, 6)).to.deep.equal([
+      'replace', 'expand', 'span', 'button', 'fit', 'save',
     ]);
     block.querySelector('[data-action="expand"]').click();
     const dialog = block.querySelector('dialog');
@@ -891,7 +892,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     expect(dialog.querySelector('.icc-legend-mini').querySelectorAll('button,[tabindex]'))
       .to.have.length(0);
     expect(controls()).to.deep.equal([
-      'replace', 'expand', 'span', 'button', 'fit', 'div', 'save',
+      'replace', 'expand', 'span', 'button', 'fit', 'save',
     ]);
     dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
     expect(dialog.open).to.equal(false);
@@ -911,8 +912,12 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     expect(text.textContent).to.equal(placeholders['color-image-contrast-checker-color-space']);
     expect(text.tabIndex).to.equal(0);
     expect(select.getAttribute('aria-labelledby')).to.equal(text.id);
-    const tooltip = document.getElementById(text.getAttribute('aria-describedby'));
+    const [prefix, tooltipId] = text.getAttribute('aria-describedby').split(' ');
+    expect(document.getElementById(prefix).textContent)
+      .to.equal(placeholders['color-image-contrast-checker-tooltip']);
+    const tooltip = document.getElementById(tooltipId);
     expect(tooltip.tagName).to.equal('SP-TOOLTIP');
+    expect(tooltip.closest('[aria-hidden="true"]')).to.exist;
     expect(tooltip.textContent)
       .to.equal(placeholders['color-image-contrast-checker-color-space-help']);
     block.querySelector('[data-action="expand"]').click();
@@ -929,26 +934,28 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     const trigger = block.querySelector('.color-dropdown-trigger');
     const menu = block.querySelector('.color-dropdown-popover');
     const options = [...menu.querySelectorAll('[role="option"]')];
+    trigger.focus();
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(menu.hidden).to.equal(false);
-    expect(document.activeElement).to.equal(options[0]);
-    options[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    expect(document.activeElement).to.equal(options.at(-1));
-    options.at(-1).dispatchEvent(new KeyboardEvent('keydown', {
+    expect(trigger.getAttribute('aria-activedescendant')).to.equal(options[0].id);
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(trigger.getAttribute('aria-activedescendant')).to.equal(options.at(-1).id);
+    expect(document.activeElement === trigger).to.equal(true);
+    trigger.dispatchEvent(new KeyboardEvent('keydown', {
       key: 'Escape', bubbles: true, cancelable: true,
     }));
     expect(menu.hidden).to.equal(true);
     expect(dialog.open).to.equal(true);
-    expect(document.activeElement).to.equal(trigger);
+    expect(document.activeElement === trigger).to.equal(true);
     chooseSpace('display-p3');
     expect(trigger.value).to.equal('display-p3');
-    expect(document.activeElement).to.equal(trigger);
+    expect(document.activeElement === trigger).to.equal(true);
     trigger.click();
     const selected = menu.querySelector('[aria-selected="true"]');
-    expect(document.activeElement).to.equal(selected);
-    selected.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(trigger.getAttribute('aria-activedescendant')).to.equal(selected.id);
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
     expect(menu.hidden).to.equal(true);
-    expect(document.activeElement).to.equal(trigger);
+    expect(document.activeElement === trigger).to.equal(true);
     dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
     expect(dialog.open).to.equal(false);
     expect(trigger.value).to.equal('display-p3');
@@ -962,14 +969,13 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     const menu = block.querySelector('.color-dropdown-popover');
     trigger.click();
     const selected = menu.querySelector('[aria-selected="true"]');
-    expect(document.activeElement).to.equal(selected);
+    expect(trigger.getAttribute('aria-activedescendant')).to.equal(selected.id);
     const input = block.querySelector('input[type="file"]');
     Object.defineProperty(input, 'files', { value: [await imageFile()], configurable: true });
     input.dispatchEvent(new Event('change', { bubbles: true }));
     expect(trigger.disabled).to.equal(true);
     expect(menu.hidden).to.equal(true);
-    expect(document.activeElement).to.equal(block.querySelector('.icc-comparison'));
-    expect([...menu.children].every((option) => option.disabled)).to.equal(true);
+    expect(document.activeElement === block.querySelector('[data-action="expand"]')).to.equal(true);
     await waitFor(() => block.getAttribute('aria-busy') === 'false');
     expect(trigger.disabled).to.equal(false);
     trigger.click();
@@ -1144,10 +1150,16 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
       };
       for (const width of [375, 600, 699, 700, 899, 1440]) {
         await setViewport({ width, height: 1000 });
+        const comparison = panel.querySelector('.icc-comparison');
         fit.click();
         await waitFor(() => scaleMatches('fit'));
+        expect(comparison.hasAttribute('tabindex')).to.equal(false);
         fill.click();
         await waitFor(() => scaleMatches('fill'));
+        expect(comparison.hasAttribute('tabindex')).to.equal(
+          comparison.scrollWidth > comparison.clientWidth
+            || comparison.scrollHeight > comparison.clientHeight,
+        );
         expect(getComputedStyle(fill).backgroundColor).to.equal('rgb(0, 0, 0)');
         expect(getComputedStyle(fill).color).to.equal('rgb(255, 255, 255)');
         expect(expand.querySelector('use').getAttribute('href')).to.include('icons.svg#expand');
@@ -1170,7 +1182,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
         expand.click();
         await waitFor(() => scaleMatches('fill'));
         expect(expand.querySelector('use').getAttribute('href')).to.include('icons.svg#expand');
-        expect(document.activeElement).to.equal(expand);
+        expect(document.activeElement === expand).to.equal(true);
         expect(fill.getAttribute('aria-pressed')).to.equal('true');
       }
     } finally {
@@ -1459,17 +1471,19 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     expect(cards[0].querySelector('use').getAttribute('href')).to.include('icons.svg#passes');
     expect(cards[1].querySelector('img').src).to.include('S2_Icon_AlertTriangle_20_N.svg');
     expect(cards[2].querySelector('use').getAttribute('href')).to.include('icons.svg#fails');
-    expect(cards[0].querySelectorAll('.icc-legend-labels p span')[0].textContent)
+    expect(cards[0].querySelectorAll('.icc-legend-labels p > span:not(.icc-help)')[0].textContent)
       .to.equal('≥ 4.5:1 (AAA)');
-    expect(cards[0].querySelectorAll('.icc-legend-labels p span')[1].textContent)
+    expect(cards[0].querySelectorAll('.icc-legend-labels p > span:not(.icc-help)')[1].textContent)
       .to.equal('≥ 4.5:1 (AA)');
-    expect(cards[1].querySelectorAll('.icc-legend-labels p span')[0].textContent)
+    expect(cards[1].querySelectorAll('.icc-legend-labels p > span:not(.icc-help)')[0].textContent)
       .to.equal('≥ 3:1 (AA)');
     expect(full.textContent).not.to.include('7:1');
     expect(block.querySelector('.icc-accuracy strong').textContent)
       .to.equal('high-resolution PNG files');
-    expect(block.querySelector('.icc-accuracy > .icon').getAttribute('aria-hidden'))
-      .to.equal('true');
+    const info = block.querySelector('.icc-accuracy > .icon');
+    expect(info.hasAttribute('aria-hidden')).to.equal(false);
+    expect(info.alt || info.getAttribute('aria-label'))
+      .to.equal(placeholders['color-image-contrast-checker-information']);
   });
 
   it('formats legacy comparison operators without changing localized thresholds', async () => {
@@ -1479,7 +1493,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     window.placeholders['color-image-contrast-checker-blue-small'] = 'Niveau insuffisant';
     await setup();
     await upload();
-    const values = [...block.querySelectorAll('.icc-legend-labels > p > span')]
+    const values = [...block.querySelectorAll('.icc-legend-labels > p > span:not(.icc-help)')]
       .map((value) => value.textContent);
     expect(values).to.deep.equal([
       '≥ 4,5:1 (AAA), grand texte',
@@ -1527,13 +1541,14 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
         expect(rows[0].getBoundingClientRect().bottom)
           .to.be.at.most(rows[1].getBoundingClientRect().top);
         rows.forEach((row) => {
-          const trigger = row.querySelector('button').getBoundingClientRect();
-          const value = row.querySelector('span').getBoundingClientRect();
+          const trigger = row.querySelector('.icc-help').getBoundingClientRect();
+          const value = row.querySelector('span:not(.icc-help)').getBoundingClientRect();
           expect(value.left - trigger.right).to.be.closeTo(4, 0.1);
           expect(value.top).to.be.lessThan(trigger.bottom);
           expect(getComputedStyle(row).fontSize).to.equal('14px');
         });
-        expect(block.querySelectorAll('.icc-legend button')).to.have.length(4);
+        expect(block.querySelectorAll('.icc-legend button')).to.have.length(0);
+        expect(block.querySelectorAll('.icc-legend .icc-help[tabindex="0"]')).to.have.length(4);
         block.querySelector('[data-action="expand"]').click();
         const mini = block.querySelector('.icc-legend-mini');
         expect(mini.getBoundingClientRect().height).to.equal(40);
@@ -1553,6 +1568,8 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
         expect([...mini.querySelectorAll('.icc-badge')].map((badge) => badge.textContent))
           .to.deep.equal(['Passes', 'Partial', 'Fails']);
         expect(getComputedStyle(mini.querySelector('h2')).fontSize).to.equal('14px');
+        expect(block.querySelectorAll('aside, [role="complementary"]')).to.have.length(0);
+        expect(mini.querySelectorAll('ul > li')).to.have.length(3);
         block.querySelector('dialog').dispatchEvent(new Event('cancel', { cancelable: true }));
       }
     } finally {
@@ -1615,6 +1632,36 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     await waitFor(() => block.getAttribute('aria-busy') === 'false');
     expect(block.querySelector('.icc-frame img').src).to.equal(original);
     expect(block.classList.contains('has-image')).to.equal(true);
+  });
+
+  it('names the upload control from its visible copy and announces status changes once', async () => {
+    window.placeholders['color-image-contrast-checker-color-space-updated'] = 'Color space changed to {colorSpace}';
+    await setup();
+    const dropzone = block.querySelector('.image-upload-dropzone');
+    expect(dropzone.hasAttribute('aria-label')).to.equal(false);
+    const name = dropzone.getAttribute('aria-labelledby').split(' ')
+      .map((id) => document.getElementById(id).textContent).join(' ');
+    expect(name).to.include(block.querySelector('.image-upload-dropzone-upload-label').textContent);
+    expect(document.getElementById(dropzone.getAttribute('aria-describedby'))).to.exist;
+    const status = block.querySelector(':scope > [role="status"]');
+    const messages = [];
+    new MutationObserver(() => { if (status.textContent) messages.push(status.textContent); })
+      .observe(status, { childList: true, characterData: true, subtree: true });
+    await upload();
+    await waitFor(() => messages.length === 1);
+    expect(messages).to.deep.equal([placeholders['color-image-contrast-checker-analyzing-image']]);
+    const overlay = document.querySelector('.color-extract-loading-overlay');
+    expect(overlay.getAttribute('aria-hidden')).to.equal('true');
+    expect(overlay.hasAttribute('aria-live')).to.equal(false);
+    block.querySelector('[data-action="expand"]').click();
+    const dialog = block.querySelector('dialog');
+    messages.length = 0;
+    await applySpace('display-p3');
+    await waitFor(() => messages.length > 0);
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    expect(status.parentElement).to.equal(dialog);
+    expect(messages).to.have.length(1);
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
   });
 
   it('exports a full-resolution side-by-side PNG named for the selected analysis color space', async () => {
@@ -1906,7 +1953,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
       await Promise.all(images.map((image) => image.decode()));
       for (const viewportWidth of [375, 768, 1440]) {
         await setViewport({ width: viewportWidth, height: 900 });
-        expect(getComputedStyle(block.querySelector('.icc-suggestions p')).fontWeight)
+        expect(getComputedStyle(block.querySelector('.icc-suggestions h2')).fontWeight)
           .to.equal('700');
         const list = block.querySelector('.icc-sample-list');
         expect(list.getBoundingClientRect().width).to.equal(343);
@@ -1938,7 +1985,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
       `);
     });
     const samples = [...block.querySelectorAll('.icc-sample')];
-    const states = () => samples.map((sample) => sample.getAttribute('aria-pressed'));
+    const states = () => samples.map((sample) => String(sample.classList.contains('is-selected')));
     const original = await imageFile();
     let release;
     const fetchSample = sinon.stub(window, 'fetch');
@@ -2005,7 +2052,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
       samples[1].click();
       await waitFor(() => currentBlock.getAttribute('aria-busy') === 'false');
       render?.restore();
-      expect(samples.map((sample) => sample.getAttribute('aria-pressed')))
+      expect(samples.map((sample) => String(sample.classList.contains('is-selected'))))
         .to.deep.equal(['true', 'false']);
       expect(block.querySelector('.icc-frame img').src).to.equal(originalUrl);
       expect(save.disabled).to.equal(attempt === 2);
@@ -2019,7 +2066,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     expect([canvas.width, canvas.height]).to.deep.equal([13, 9]);
     expect(save.disabled).to.equal(false);
     expect(announcements.callCount).to.equal(2);
-    expect(samples.map((sample) => sample.getAttribute('aria-pressed')))
+    expect(samples.map((sample) => String(sample.classList.contains('is-selected'))))
       .to.deep.equal(['true', 'false']);
   });
 
@@ -2034,15 +2081,15 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     await waitFor(() => block.getAttribute('aria-busy') === 'false');
     for (const action of ['fit', 'fill', 'expand', 'expand']) {
       block.querySelector(`[data-action="${action}"]`).click();
-      expect(sample.getAttribute('aria-pressed')).to.equal('true');
+      expect(String(sample.classList.contains('is-selected'))).to.equal('true');
     }
     const input = block.querySelector('input[type="file"]');
     sinon.stub(input, 'click');
     block.querySelector('[data-action="replace"]').click();
     input.dispatchEvent(new Event('cancel'));
-    expect(sample.getAttribute('aria-pressed')).to.equal('true');
+    expect(String(sample.classList.contains('is-selected'))).to.equal('true');
     await upload();
-    expect(sample.getAttribute('aria-pressed')).to.equal('false');
+    expect(String(sample.classList.contains('is-selected'))).to.equal('false');
     sample.click();
     await waitFor(() => block.getAttribute('aria-busy') === 'false');
     const drop = new Event('drop', { bubbles: true, cancelable: true });
@@ -2051,7 +2098,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     });
     block.querySelector('.image-upload-dropzone').dispatchEvent(drop);
     await waitFor(() => block.getAttribute('aria-busy') === 'false');
-    expect(sample.getAttribute('aria-pressed')).to.equal('false');
+    expect(String(sample.classList.contains('is-selected'))).to.equal('false');
   });
 
   it('ignores superseded sample responses while color-space changes preserve the active load', async () => {
@@ -2073,11 +2120,11 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     // Busy dropdown options must not interrupt the active sample transaction.
     chooseSpace('display-p3');
     await waitFor(() => block.getAttribute('aria-busy') === 'false');
-    expect(samples.map((sample) => sample.getAttribute('aria-pressed')))
+    expect(samples.map((sample) => String(sample.classList.contains('is-selected'))))
       .to.deep.equal(['false', 'true']);
     release(new Response(original));
     await new Promise((resolve) => { setTimeout(resolve, 20); });
-    expect(samples.map((sample) => sample.getAttribute('aria-pressed')))
+    expect(samples.map((sample) => String(sample.classList.contains('is-selected'))))
       .to.deep.equal(['false', 'true']);
     expect(block.getAttribute('aria-busy')).to.equal('false');
   });
@@ -2102,13 +2149,13 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     const revoke = sinon.spy(URL, 'revokeObjectURL');
     sample.click();
     await waitFor(() => Boolean(release));
-    expect(sample.getAttribute('aria-pressed')).to.equal('false');
+    expect(String(sample.classList.contains('is-selected'))).to.equal('false');
     await upload(original);
     const originalUrl = block.querySelector('.icc-frame img').src;
     release();
     await waitFor(() => revoke.calledWith(pendingUrl));
     expect(block.querySelector('.icc-frame img').src).to.equal(originalUrl);
-    expect(sample.getAttribute('aria-pressed')).to.equal('false');
+    expect(String(sample.classList.contains('is-selected'))).to.equal('false');
     expect(block.getAttribute('aria-busy')).to.equal('false');
     pendingUrl = undefined;
     release = null;
@@ -2117,7 +2164,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     block.dispatchEvent(new Event('color-image-contrast-checker:destroy'));
     release();
     await waitFor(() => revoke.calledWith(pendingUrl));
-    expect(sample.getAttribute('aria-pressed')).to.equal('false');
+    expect(String(sample.classList.contains('is-selected'))).to.equal('false');
     expect(block.querySelector('.icc-sample')).to.equal(null);
   });
 
@@ -2141,7 +2188,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     window.history.back();
     await waitFor(() => !block.classList.contains('has-image'));
     expect(pendingSignal.aborted).to.equal(true);
-    expect(sample.getAttribute('aria-pressed')).to.equal('false');
+    expect(String(sample.classList.contains('is-selected'))).to.equal('false');
     expect(sample.classList.contains('is-selected')).to.equal(false);
     release(new Response(original));
     await new Promise((resolve) => { setTimeout(resolve, 20); });
@@ -2152,7 +2199,7 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     expect(signal.aborted).to.equal(true);
     releaseAfterBack(new Response(original));
     await new Promise((resolve) => { setTimeout(resolve, 20); });
-    expect(sample.getAttribute('aria-pressed')).to.equal('false');
+    expect(String(sample.classList.contains('is-selected'))).to.equal('false');
     expect(block.querySelector('.icc-sample')).to.equal(null);
     expect(block.classList.contains('has-image')).to.equal(false);
   });

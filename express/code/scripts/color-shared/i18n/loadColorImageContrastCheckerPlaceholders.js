@@ -13,9 +13,11 @@ const PROPERTIES = [
   'greenLarge', 'greenSmall', 'blue', 'partial', 'blueLarge', 'blueSmall', 'dark', 'fails',
   'darkDescription', 'darkSize', 'unsupportedFile', 'fileTooLarge', 'imageTooLarge',
   'unsupportedProfile', 'analysisError', 'saveError', 'saved', 'colorSpaceUpdated',
+  'information', 'tooltip',
 ];
-// Present only when authored: Adobe RGB enables a selector option, colorSpaceUpdated the toast.
-const OPTIONAL = new Set(['adobeRgb', 'colorSpaceUpdated']);
+// Present only when authored: Adobe RGB enables a selector option, colorSpaceUpdated the toast,
+// information names the accuracy icon and tooltip prefixes tooltip descriptions.
+const OPTIONAL = new Set(['adobeRgb', 'colorSpaceUpdated', 'information', 'tooltip']);
 
 export const PLACEHOLDER_KEY_MAP = Object.freeze(Object.fromEntries(PROPERTIES.map((property) => [
   property, `color-image-contrast-checker-${property.replace(/[A-Z]/g, '-$&').toLowerCase()}`,

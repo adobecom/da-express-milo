@@ -124,36 +124,67 @@ describe('shared Color dropdown', () => {
   it('supports silent programmatic selection, change-only callbacks and focus restoration', () => {
     dropdown.setValue('display-p3');
     expect(onChange.called).to.equal(false);
+    dropdown.trigger.focus();
     dropdown.trigger.click();
     const selected = dropdown.element.querySelector('[aria-selected="true"]');
-    expect(document.activeElement).to.equal(selected);
+    expect(dropdown.trigger.getAttribute('aria-activedescendant')).to.equal(selected.id);
+    expect(document.activeElement === dropdown.trigger).to.equal(true);
     selected.click();
     expect(onChange.called).to.equal(false);
     dropdown.trigger.click();
     dropdown.element.querySelector('[data-value="srgb"]').click();
     expect(onChange.calledOnceWith('srgb')).to.equal(true);
-    expect(document.activeElement).to.equal(dropdown.trigger);
+    expect(document.activeElement === dropdown.trigger).to.equal(true);
     expect(dropdown.isOpen).to.equal(false);
   });
 
-  it('wraps arrows, handles Home/End and consumes Escape before parent handlers', () => {
+  it('exposes a select-only combobox that names its label, value and expanded state', () => {
+    const { trigger } = dropdown;
+    const popover = dropdown.element.querySelector('[role="listbox"]');
+    expect(trigger.tagName).to.equal('BUTTON');
+    expect(trigger.getAttribute('role')).to.equal('combobox');
+    expect(trigger.getAttribute('aria-haspopup')).to.equal('listbox');
+    expect(trigger.getAttribute('aria-controls')).to.equal(popover.id);
+    expect(trigger.getAttribute('aria-expanded')).to.equal('false');
+    expect(trigger.textContent).to.equal('sRGB');
+    trigger.click();
+    expect(trigger.getAttribute('aria-expanded')).to.equal('true');
+    dropdown.close();
+    expect(trigger.getAttribute('aria-expanded')).to.equal('false');
+    expect(trigger.hasAttribute('aria-activedescendant')).to.equal(false);
+  });
+
+  it('wraps arrows, handles Home/End, selects with Enter and consumes Escape before parent handlers', () => {
     const parentKey = sinon.spy();
     container.addEventListener('keydown', parentKey);
-    key(dropdown.trigger, 'ArrowUp');
+    const { trigger } = dropdown;
+    const active = () => trigger.getAttribute('aria-activedescendant');
+    trigger.focus();
+    key(trigger, 'ArrowUp');
     const options = [...dropdown.element.querySelectorAll('[role="option"]')];
-    key(options[0], 'ArrowUp');
-    expect(document.activeElement).to.equal(options[1]);
-    key(options[1], 'ArrowDown');
-    expect(document.activeElement).to.equal(options[0]);
-    key(options[0], 'End');
-    expect(document.activeElement).to.equal(options[1]);
-    key(options[1], 'Home');
-    expect(document.activeElement).to.equal(options[0]);
+    expect(dropdown.isOpen).to.equal(true);
+    expect(active()).to.equal(options[0].id);
+    key(trigger, 'ArrowUp');
+    expect(active()).to.equal(options[1].id);
+    expect(options[1].classList.contains('is-active')).to.equal(true);
+    key(trigger, 'ArrowDown');
+    expect(active()).to.equal(options[0].id);
+    key(trigger, 'End');
+    expect(active()).to.equal(options[1].id);
+    key(trigger, 'Home');
+    expect(active()).to.equal(options[0].id);
+    expect(document.activeElement === trigger).to.equal(true);
     parentKey.resetHistory();
-    key(options[0], 'Escape');
+    key(trigger, 'Escape');
     expect(dropdown.isOpen).to.equal(false);
-    expect(document.activeElement).to.equal(dropdown.trigger);
     expect(parentKey.called).to.equal(false);
+    key(trigger, 'ArrowDown');
+    key(trigger, 'ArrowDown');
+    key(trigger, 'Enter');
+    expect(onChange.calledOnceWith('display-p3')).to.equal(true);
+    expect(dropdown.isOpen).to.equal(false);
+    expect(trigger.textContent).to.equal('Display P3');
+    expect(document.activeElement === trigger).to.equal(true);
   });
 
   it('continues native Tab order from the trigger, never from hidden options', async () => {

@@ -244,6 +244,8 @@ existing fallback behavior.
 | color-image-contrast-checker-save-error | Unable to save the analysis. Please try again. |
 | color-image-contrast-checker-saved | Image contrast analysis downloaded. |
 | color-image-contrast-checker-color-space-updated | Color space updated to {colorSpace} (optional; enables the confirmation toast) |
+| color-image-contrast-checker-information | Information (optional; accessible name of the accuracy note's info icon, otherwise decorative) |
+| color-image-contrast-checker-tooltip | Tooltip (optional; read before each tooltip's text so screen readers identify it as a tooltip) |
 
 Legend thresholds use the `≥` glyph. Existing authored `>=` operators render
 as `≥`; numeric thresholds and localized descriptions are preserved.

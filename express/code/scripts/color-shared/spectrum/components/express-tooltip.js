@@ -31,6 +31,8 @@ const STYLES_PATH = '/express/code/scripts/color-shared/spectrum/styles/tooltip.
  * @param {string}       config.content    — tooltip text
  * @param {'top'|'bottom'|'left'|'right'} [config.placement='top']
  * @param {number}       [config.delay=300] — show delay in ms
+ * @param {string}       [config.descriptionPrefix] — screen-reader-only text read before the
+ *   tooltip content in the target's description (e.g. "Tooltip")
  * @returns {Promise<{element: HTMLElement, setContent: (s:string)=>void, destroy: ()=>void}>}
  */
 export async function createExpressTooltip(config) {
@@ -42,6 +44,7 @@ export async function createExpressTooltip(config) {
     disableAria = false,
     preserveLineBreaks = false,
     dismissOnActivate = false,
+    descriptionPrefix = '',
   } = config;
 
   await loadTooltip();
@@ -87,6 +90,14 @@ export async function createExpressTooltip(config) {
   overlay.triggerInteraction = undefined;
   overlay.triggerElement = targetEl;
 
+  let prefixLink = null;
+  if (!disableAria && descriptionPrefix) {
+    const prefix = document.createElement('span');
+    prefix.hidden = true;
+    prefix.textContent = descriptionPrefix;
+    theme.appendChild(prefix);
+    prefixLink = ariaDescribedBy(targetEl, prefix);
+  }
   const ariaLink = disableAria ? null : ariaDescribedBy(targetEl, tooltip);
 
   const controller = new AbortController();
@@ -220,6 +231,7 @@ export async function createExpressTooltip(config) {
       clearGuard();
       removeOutsideClickHandler?.();
       ariaLink?.release();
+      prefixLink?.release();
       theme.remove();
     },
   };

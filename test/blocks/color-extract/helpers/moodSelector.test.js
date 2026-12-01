@@ -34,6 +34,7 @@ describe('createMoodSelector', () => {
   const getTrigger = () => selector.element.querySelector('.color-extract-mood-trigger');
   const getPopover = () => selector.element.querySelector('.color-extract-mood-popover');
   const getOptions = () => [...selector.element.querySelectorAll('.color-extract-mood-option')];
+  const getActive = () => getTrigger().getAttribute('aria-activedescendant');
 
   // ── DOM structure ──────────────────────────────────────────────────────────
 
@@ -44,9 +45,10 @@ describe('createMoodSelector', () => {
       expect(label.textContent).to.equal('Color mood');
     });
 
-    it('trigger is a <button> with aria-haspopup="listbox"', () => {
+    it('trigger is a <button> combobox with aria-haspopup="listbox"', () => {
       const trigger = getTrigger();
       expect(trigger.tagName.toLowerCase()).to.equal('button');
+      expect(trigger.getAttribute('role')).to.equal('combobox');
       expect(trigger.getAttribute('aria-haspopup')).to.equal('listbox');
     });
 
@@ -111,16 +113,18 @@ describe('createMoodSelector', () => {
       expect(getPopover().hidden).to.be.true;
     });
 
-    it('opening focuses the selected option', () => {
+    it('opening makes the selected option active while focus stays on the trigger', () => {
+      getTrigger().focus();
       getTrigger().click();
       const selected = getOptions().find((o) => o.classList.contains('is-selected'));
-      expect(document.activeElement).to.equal(selected);
+      expect(getActive()).to.equal(selected.id);
+      expect(document.activeElement === getTrigger()).to.be.true;
     });
 
-    it('opening with no is-selected option focuses the first option', () => {
+    it('opening with no is-selected option activates the first option', () => {
       getOptions().forEach((o) => o.classList.remove('is-selected'));
       getTrigger().click();
-      expect(document.activeElement).to.equal(getOptions()[0]);
+      expect(getActive()).to.equal(getOptions()[0].id);
     });
   });
 
@@ -218,9 +222,9 @@ describe('createMoodSelector', () => {
       expect(getPopover().hidden).to.be.false;
     });
 
-    it('ArrowDown focuses the selected option on open', () => {
+    it('ArrowDown activates the selected option on open', () => {
       key(getTrigger(), 'ArrowDown');
-      expect(document.activeElement).to.equal(getOptions().find((o) => o.classList.contains('is-selected')));
+      expect(getActive()).to.equal(getOptions().find((o) => o.classList.contains('is-selected')).id);
     });
   });
 
@@ -228,57 +232,69 @@ describe('createMoodSelector', () => {
 
   describe('keyboard — arrow navigation', () => {
     let options;
+    let trigger;
+    const activate = (index) => {
+      key(trigger, 'Home');
+      for (let i = 0; i < index; i += 1) key(trigger, 'ArrowDown');
+    };
 
     beforeEach(() => {
-      getTrigger().click();
+      trigger = getTrigger();
+      trigger.focus();
+      trigger.click();
       options = getOptions();
     });
 
-    it('ArrowDown moves focus to the next option', () => {
-      options[0].focus();
-      key(options[0], 'ArrowDown');
-      expect(document.activeElement).to.equal(options[1]);
+    it('ArrowDown activates the next option', () => {
+      activate(0);
+      key(trigger, 'ArrowDown');
+      expect(getActive()).to.equal(options[1].id);
     });
 
     it('ArrowDown wraps from the last option to the first', () => {
-      options[options.length - 1].focus();
-      key(options[options.length - 1], 'ArrowDown');
-      expect(document.activeElement).to.equal(options[0]);
+      activate(options.length - 1);
+      key(trigger, 'ArrowDown');
+      expect(getActive()).to.equal(options[0].id);
     });
 
-    it('ArrowUp moves focus to the previous option', () => {
-      options[2].focus();
-      key(options[2], 'ArrowUp');
-      expect(document.activeElement).to.equal(options[1]);
+    it('ArrowUp activates the previous option', () => {
+      activate(2);
+      key(trigger, 'ArrowUp');
+      expect(getActive()).to.equal(options[1].id);
     });
 
     it('ArrowUp wraps from the first option to the last', () => {
-      options[0].focus();
-      key(options[0], 'ArrowUp');
-      expect(document.activeElement).to.equal(options[options.length - 1]);
+      activate(0);
+      key(trigger, 'ArrowUp');
+      expect(getActive()).to.equal(options[options.length - 1].id);
     });
 
-    it('Home moves focus to the first option', () => {
-      options[3].focus();
-      key(options[3], 'Home');
-      expect(document.activeElement).to.equal(options[0]);
+    it('Home and End activate the first and last options', () => {
+      activate(3);
+      key(trigger, 'Home');
+      expect(getActive()).to.equal(options[0].id);
+      key(trigger, 'End');
+      expect(getActive()).to.equal(options[options.length - 1].id);
     });
 
-    it('End moves focus to the last option', () => {
-      options[1].focus();
-      key(options[1], 'End');
-      expect(document.activeElement).to.equal(options[options.length - 1]);
-    });
-
-    it('Escape closes the popover and returns focus to trigger', () => {
-      options[2].focus();
-      key(options[2], 'Escape');
+    it('Enter selects the active option and keeps focus on the trigger', () => {
+      activate(1);
+      key(trigger, 'Enter');
+      expect(onChange.calledOnceWith(options[1].dataset.mood)).to.be.true;
       expect(getPopover().hidden).to.be.true;
-      expect(document.activeElement).to.equal(getTrigger());
+      expect(document.activeElement === trigger).to.be.true;
+    });
+
+    it('Escape closes the popover and keeps focus on the trigger', () => {
+      activate(2);
+      key(trigger, 'Escape');
+      expect(getPopover().hidden).to.be.true;
+      expect(getActive()).to.equal(null);
+      expect(document.activeElement === trigger).to.be.true;
     });
 
     it('Tab closes the popover', () => {
-      key(options[1], 'Tab');
+      key(trigger, 'Tab');
       expect(getPopover().hidden).to.be.true;
     });
   });

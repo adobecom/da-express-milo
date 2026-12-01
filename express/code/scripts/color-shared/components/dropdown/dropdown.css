@@ -93,6 +93,7 @@
   font-size: 14px;
   font-weight: 400;
   color: var(--color-gray-950);
+  line-height: normal;
   text-align: left;
   transition: background-color 0.1s ease;
   box-sizing: border-box;
@@ -123,7 +124,8 @@
   opacity: 1;
 }
 
-.color-dropdown .color-dropdown-option:focus-visible {
+/* Focus stays on the combobox trigger; mirror its keyboard focus on the active option. */
+.color-dropdown:has(.color-dropdown-trigger:focus-visible) .color-dropdown-option.is-active {
   outline: 2px solid var(--color-focus-ring-strong);
   outline-offset: -2px;
 }

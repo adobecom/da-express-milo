@@ -4,6 +4,7 @@ import { DEFAULT_PLACEHOLDERS as IMAGE_UPLOAD_DEFAULTS } from '../../i18n/loadIm
 
 const SUPPORTED_TYPES = ['image/'];
 const CLS = 'image-upload-dropzone';
+let nextId = 0;
 
 const UPLOAD_SVG = `<svg width="26" height="26" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
   <path d="M17.5856 13.6386L13.6824 9.74109C13.3015 9.36023 12.6852 9.36023 12.3043 9.74109L8.40747 13.6386C8.02661 14.0194 8.02661 14.6364 8.40747 15.0173C8.5979 15.2077 8.84737 15.3029 9.09682 15.3029C9.34628 15.3029 9.59575 15.2077 9.78617 15.0173L12.025 12.7784V23.4127C12.025 23.951 12.4617 24.3877 13 24.3877C13.5383 24.3877 13.975 23.951 13.975 23.4127V12.788L16.2081 15.0173C16.589 15.3981 17.206 15.3981 17.5868 15.0173C17.967 14.6364 17.967 14.0182 17.5856 13.6386Z" fill="white"/>
@@ -82,23 +83,29 @@ export function createUploadDropzone(options = {}) {
   borderRect.setAttribute('fill', 'none');
   borderSvg.appendChild(borderRect);
 
+  // labelFromContent names the control from its visible instructions (WCAG 2.5.3).
+  const textId = opts.labelFromContent ? `${CLS}-${nextId += 1}` : null;
   const dropzone = createTag('div', {
     class: CLS,
     role: 'button',
     tabindex: opts.enabled ? '0' : '-1',
-    'aria-label': opts.ariaLabel,
+    ...(textId ? {
+      'aria-labelledby': `${textId}-label ${textId}-title`,
+      'aria-describedby': `${textId}-hint`,
+    } : { 'aria-label': opts.ariaLabel }),
     ...(!opts.enabled && { 'aria-disabled': 'true' }),
   });
+  const textAttrs = (part, id) => ({ class: `${CLS}-${part}`, ...(textId && { id: `${textId}-${id}` }) });
 
   const uploadIcon = createTag('span', { class: `${CLS}-upload-icon`, 'aria-hidden': 'true' }, UPLOAD_SVG);
   const uploadButton = createTag('div', { class: `${CLS}-upload-button` }, [
     uploadIcon,
-    createTag('span', { class: `${CLS}-upload-label` }, opts.uploadButtonText),
+    createTag('span', textAttrs('upload-label', 'label'), opts.uploadButtonText),
   ]);
   const dropzoneText = createTag('div', { class: `${CLS}-text` });
   dropzoneText.append(
-    createTag('span', { class: `${CLS}-title` }, opts.dragDropText),
-    createTag('span', { class: `${CLS}-subtitle` }, opts.fileHintText),
+    createTag('span', textAttrs('title', 'title'), opts.dragDropText),
+    createTag('span', textAttrs('subtitle', 'hint'), opts.fileHintText),
   );
   decorateAnalyticsAttributes(dropzone, { linkLabel: 'Upload image' });
   dropzone.append(uploadButton, dropzoneText);

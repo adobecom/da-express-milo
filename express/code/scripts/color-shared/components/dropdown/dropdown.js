@@ -23,12 +23,18 @@ function icon(check = false) {
   return svg;
 }
 
+/**
+ * Select-only combobox (WAI-ARIA APG): DOM focus stays on the trigger, which announces
+ * its label, current value and expanded state; options are tracked with
+ * aria-activedescendant.
+ */
 export default function createDropdown({
   items, value, onChange, ariaLabel, labelledBy, popoverLabel = ariaLabel,
   classPrefix, dataAttribute = 'value',
 }) {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
+  const id = `color-dropdown-${nextId += 1}`;
   const classes = (part) => `color-dropdown-${part}${classPrefix ? ` ${classPrefix}-${part}` : ''}`;
   const element = createTag('div', {
     class: `color-dropdown${classPrefix ? ` ${classPrefix}-dropdown` : ''}`,
@@ -36,28 +42,43 @@ export default function createDropdown({
   const trigger = createTag('button', {
     class: classes('trigger'),
     type: 'button',
+    role: 'combobox',
     'aria-haspopup': 'listbox',
     'aria-expanded': 'false',
-    'aria-controls': `color-dropdown-${nextId += 1}`,
+    'aria-controls': id,
     ...(labelledBy ? { 'aria-labelledby': labelledBy } : { 'aria-label': ariaLabel }),
   });
   const text = createTag('span', { class: classes('trigger-text') });
-  const chevron = createTag('span', { class: classes('chevron') });
+  const chevron = createTag('span', { class: classes('chevron'), 'aria-hidden': 'true' });
   chevron.append(icon());
   trigger.append(text, chevron);
   const popover = createTag('div', {
     class: classes('popover'),
-    id: trigger.getAttribute('aria-controls'),
+    id,
     role: 'listbox',
+    tabindex: '-1',
     ...(labelledBy ? { 'aria-labelledby': labelledBy } : { 'aria-label': popoverLabel }),
   });
   popover.hidden = true;
   const options = [];
+  let active = -1;
+
+  function setActive(index) {
+    active = index;
+    options.forEach((option, i) => option.classList.toggle('is-active', i === index));
+    if (options[index]) {
+      trigger.setAttribute('aria-activedescendant', options[index].id);
+      options[index].scrollIntoView?.({ block: 'nearest' });
+    } else {
+      trigger.removeAttribute('aria-activedescendant');
+    }
+  }
 
   function close(restoreFocus = false) {
     popover.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
     element.classList.remove('is-open');
+    setActive(-1);
     if (restoreFocus && !trigger.disabled) trigger.focus();
   }
 
@@ -65,16 +86,25 @@ export default function createDropdown({
     trigger.value = selected;
     text.textContent = items.find((item) => item.value === selected)?.label || selected;
     options.forEach((option) => {
-      const active = option.dataset.value === selected;
-      option.classList.toggle('is-selected', active);
-      option.setAttribute('aria-selected', String(active));
+      const current = option.dataset.value === selected;
+      option.classList.toggle('is-selected', current);
+      option.setAttribute('aria-selected', String(current));
     });
   }
 
-  items.forEach((item) => {
-    const option = createTag('button', {
+  function select(index) {
+    const option = options[index];
+    if (!option || trigger.disabled) return;
+    const changed = trigger.value !== option.dataset.value;
+    setValue(option.dataset.value);
+    close(true);
+    if (changed) onChange(option.dataset.value);
+  }
+
+  items.forEach((item, index) => {
+    const option = createTag('div', {
       class: classes('option'),
-      type: 'button',
+      id: `${id}-option-${index}`,
       role: 'option',
       'data-value': item.value,
       [`data-${dataAttribute}`]: item.value,
@@ -84,13 +114,11 @@ export default function createDropdown({
     const optionText = createTag('span', { class: classes('option-text') });
     optionText.textContent = item.label;
     option.append(check, optionText);
+    // Keep focus on the trigger when an option is pressed.
+    option.addEventListener('mousedown', (event) => event.preventDefault(), { signal });
     option.addEventListener('click', (event) => {
       event.stopPropagation();
-      if (trigger.disabled) return;
-      const changed = trigger.value !== item.value;
-      setValue(item.value);
-      close(true);
-      if (changed) onChange(item.value);
+      select(index);
     }, { signal });
     options.push(option);
     popover.append(option);
@@ -102,7 +130,9 @@ export default function createDropdown({
     popover.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
     element.classList.add('is-open');
-    (options.find((option) => option.classList.contains('is-selected')) || options[0])?.focus();
+    // Safari does not focus buttons on click; focus is needed for activedescendant and focusout.
+    if (document.activeElement !== trigger) trigger.focus({ preventScroll: true });
+    setActive(Math.max(options.findIndex((option) => option.classList.contains('is-selected')), 0));
   }
 
   trigger.addEventListener('click', (event) => {
@@ -111,38 +141,42 @@ export default function createDropdown({
     else close();
   }, { signal });
   document.addEventListener('click', () => close(), { signal });
-  // Focus leaving the component also closes it without stealing the new focus.
   element.addEventListener('focusout', (event) => {
     if (!element.contains(event.relatedTarget)) close();
   }, { signal });
   trigger.addEventListener('keydown', (event) => {
-    if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key) && popover.hidden) {
+    const { key } = event;
+    if (popover.hidden) {
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' ', 'Home', 'End'].includes(key)) {
+        event.preventDefault();
+        open();
+        if (key === 'Home') setActive(0);
+        if (key === 'End') setActive(options.length - 1);
+      }
+      return;
+    }
+    let target;
+    if (key === 'ArrowDown') target = (active + 1) % options.length;
+    if (key === 'ArrowUp') target = (active - 1 + options.length) % options.length;
+    if (key === 'Home') target = 0;
+    if (key === 'End') target = options.length - 1;
+    if (target !== undefined) {
       event.preventDefault();
-      open();
-    } else if (event.key === 'Escape' && !popover.hidden) {
+      setActive(target);
+    } else if (key === 'Enter' || key === ' ') {
+      event.preventDefault();
+      select(active);
+    } else if (key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
       close(true);
+    } else if (key === 'Tab') {
+      close();
     }
   }, { signal });
-  popover.addEventListener('keydown', (event) => {
-    const index = options.indexOf(document.activeElement);
-    let target;
-    if (event.key === 'ArrowDown') target = options[(index + 1) % options.length];
-    if (event.key === 'ArrowUp') target = options[(index - 1 + options.length) % options.length];
-    if (event.key === 'Home') [target] = options;
-    if (event.key === 'End') target = options.at(-1);
-    if (target) {
-      event.preventDefault();
-      target.focus();
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-    } else if (event.key === 'Tab') {
-      // Move from the trigger, not from an option that is about to be hidden.
-      close(true);
-    }
+  // Space activates buttons on keyup; keydown already handled it.
+  trigger.addEventListener('keyup', (event) => {
+    if (event.key === ' ') event.preventDefault();
   }, { signal });
   element.append(trigger, popover);
   return {
@@ -154,7 +188,6 @@ export default function createDropdown({
     setDisabled(disabled) {
       if (disabled) close();
       trigger.disabled = disabled;
-      options.forEach((option) => { option.disabled = disabled; });
     },
     destroy() {
       close();

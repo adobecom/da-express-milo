@@ -84,6 +84,17 @@ describe('Express tooltip anchoring', () => {
     expect(tooltip.hasAttribute('open')).to.equal(false);
   });
 
+  it('reads an optional description prefix before the tooltip text and releases it', async () => {
+    const tooltip = await create({ descriptionPrefix: 'Tooltip' });
+    const ids = target.getAttribute('aria-describedby').split(' ');
+    expect(ids).to.have.length(2);
+    expect(document.getElementById(ids[0]).textContent).to.equal('Tooltip');
+    expect(ids[1]).to.equal(tooltip.id);
+    tip.destroy();
+    tip = null;
+    expect(target.hasAttribute('aria-describedby')).to.equal(false);
+  });
+
   it('rebinds the target after moving the wrapper into and out of a native dialog', async () => {
     const tooltip = await create();
     dialog = document.createElement('dialog');
