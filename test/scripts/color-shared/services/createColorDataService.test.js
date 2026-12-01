@@ -62,6 +62,92 @@ describe('createColorDataService', () => {
     expect(exploreThemes.callCount).to.equal(3);
   });
 
+  it('hides palettes created on or after November 1 from Explore only', async () => {
+    const beforeCutoff = {
+      ...SAMPLE_THEMES[0],
+      createdAt: Date.parse('2026-10-31T23:59:59Z'),
+    };
+    const onCutoff = {
+      ...SAMPLE_THEMES[1],
+      createdAt: Date.parse('2026-11-01T00:00:00Z'),
+    };
+    const undated = { ...SAMPLE_THEMES[1], id: 'undated' };
+    const invalidDate = { ...SAMPLE_THEMES[1], id: 'invalid', createdAt: 'not-a-date' };
+    const isoDate = { ...beforeCutoff, id: 'iso', createdAt: '2026-10-31T23:59:59Z' };
+    const secondsDate = {
+      ...beforeCutoff, id: 'seconds', createdAt: beforeCutoff.createdAt / 1000,
+    };
+    const searchThemes = sinon.stub()
+      .onFirstCall()
+      .resolves({ themes: [beforeCutoff, onCutoff], hasNextPage: true })
+      .onSecondCall()
+      .resolves({ themes: [undated, beforeCutoff], hasNextPage: false });
+    const fakeKuler = {
+      exploreThemes: sinon.stub().resolves({
+        themes: [beforeCutoff, onCutoff, undated, invalidDate, isoDate, secondsDate],
+      }),
+      searchThemes,
+      getTheme: sinon.stub().callsFake(async (id) => ({
+        [beforeCutoff.id]: beforeCutoff,
+        [onCutoff.id]: onCutoff,
+        [undated.id]: undated,
+      }[id])),
+    };
+    sinon.stub(serviceManager, 'getProvider').resolves(fakeKuler);
+
+    const service = createColorDataService({ variant: 'palettes' });
+
+    const exploreResults = await service.fetchData();
+    expect(exploreResults.map((item) => item.id)).to.deep.equal([beforeCutoff.id, 'iso', 'seconds']);
+
+    const firstSearchPage = await service.search('theme');
+    expect(firstSearchPage.map((item) => item.id)).to.deep.equal([beforeCutoff.id]);
+    const allSearchPages = await service.searchMore();
+    expect(allSearchPages.map((item) => item.id)).to.deep.equal([beforeCutoff.id, beforeCutoff.id]);
+
+    expect(await service.getTheme(beforeCutoff.id)).to.have.property('id', beforeCutoff.id);
+    expect(await service.getTheme(onCutoff.id)).to.equal(null);
+    expect(await service.getTheme(undated.id)).to.equal(null);
+  });
+
+  it('skips fully hidden pages when browsing and searching palettes', async () => {
+    const newer = {
+      ...SAMPLE_THEMES[0], id: 'newer', createdAt: Date.parse('2026-11-02T00:00:00Z'),
+    };
+    const older = {
+      ...SAMPLE_THEMES[0], id: 'older', createdAt: Date.parse('2026-10-01T00:00:00Z'),
+    };
+    const nextOlder = { ...older, id: 'next-older' };
+    const exploreThemes = sinon.stub()
+      .onFirstCall().resolves({ themes: [newer], hasNextPage: true })
+      .onSecondCall().resolves({ themes: [older], hasNextPage: false });
+    const searchThemes = sinon.stub()
+      .onCall(0).resolves({ themes: [newer], hasNextPage: true })
+      .onCall(1).resolves({ themes: [older], hasNextPage: true })
+      .onCall(2).resolves({ themes: [newer], hasNextPage: true })
+      .onCall(3).resolves({ themes: [nextOlder], hasNextPage: false });
+    sinon.stub(serviceManager, 'getProvider').resolves({ exploreThemes, searchThemes });
+
+    const service = createColorDataService({ variant: 'palettes' });
+    expect((await service.fetchData()).map((item) => item.id)).to.deep.equal(['older']);
+    expect(exploreThemes.secondCall.args[0]).to.have.property('page', 2);
+
+    expect((await service.search('theme')).map((item) => item.id)).to.deep.equal(['older']);
+    expect((await service.searchMore()).map((item) => item.id))
+      .to.deep.equal(['older', 'next-older']);
+    expect(searchThemes.getCalls().map((call) => call.args[1].page)).to.deep.equal([1, 2, 3, 4]);
+  });
+
+  it('limits requests when every page contains only hidden palettes', async () => {
+    const newer = { ...SAMPLE_THEMES[0], createdAt: Date.parse('2026-11-02T00:00:00Z') };
+    const exploreThemes = sinon.stub().resolves({ themes: [newer], hasNextPage: true });
+    sinon.stub(serviceManager, 'getProvider').resolves({ exploreThemes });
+
+    const service = createColorDataService({ variant: 'palettes' });
+    expect(await service.fetchData()).to.deep.equal([]);
+    expect(exploreThemes.callCount).to.equal(10);
+  });
+
   it('supports search and filter over cached data', async () => {
     sinon.stub(serviceManager, 'getProvider').resolves({
       exploreThemes: sinon.stub().resolves({ themes: SAMPLE_THEMES }),
