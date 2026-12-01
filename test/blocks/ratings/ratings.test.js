@@ -1,10 +1,12 @@
-import { readFile } from '@web/test-runner-commands';
+import {
+  a11ySnapshot, executeServerCommand, findAccessibilityNode, readFile, sendKeys,
+} from '@web/test-runner-commands';
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
 
 // Set ?nala=ratings so isNalaTestRatings() returns true in ratings-utils.js.
 // This bypasses IMS token validation and returns mock ratings data.
-window.history.replaceState({}, '', '?nala=ratings');
+window.history.replaceState({}, '', '?nala=ratings&lottie=off');
 window.lana = { log: () => {} };
 
 // Initialize setLibs (same pattern as app-ratings.test.js)
@@ -469,6 +471,7 @@ describe('Ratings Block - slider interactions', () => {
 
 describe('Ratings Block - hidden comment controls (WCAG 2.4.3)', () => {
   let block;
+  let stylesheet;
 
   const rate = (value) => {
     const range = block.querySelector('input[type=range]');
@@ -476,10 +479,24 @@ describe('Ratings Block - hidden comment controls (WCAG 2.4.3)', () => {
     range.dispatchEvent(new Event('change'));
   };
 
+  before(async () => {
+    stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href = '/express/code/blocks/ratings/ratings.css';
+    await new Promise((resolve, reject) => {
+      stylesheet.onload = resolve;
+      stylesheet.onerror = reject;
+      document.head.append(stylesheet);
+    });
+  });
+
+  after(() => stylesheet.remove());
+
   beforeEach(async () => {
+    await executeServerCommand('bring-to-front');
     document.body.innerHTML = await readFile({ path: './mocks/body.html' });
     block = document.querySelector('.ratings');
-    localStorage.clear();
+    clearRatingStorage();
     await decorate(block);
     await waitForSlider(block);
   });
@@ -490,36 +507,66 @@ describe('Ratings Block - hidden comment controls (WCAG 2.4.3)', () => {
       clearInterval(window.ratingSubmitCountdown);
       window.ratingSubmitCountdown = null;
     }
+    clearRatingStorage();
   });
 
-  it('starts with the comment box and submit inert', () => {
+  it('excludes collapsed controls from keyboard navigation and the accessibility tree', async () => {
     const commentBox = block.querySelector('.slider-comment');
     const submit = block.querySelector('input[type=submit]');
-    expect(commentBox.hasAttribute('inert')).to.be.true;
-    expect(submit.hasAttribute('inert')).to.be.true;
+    expect(getComputedStyle(commentBox).visibility).to.equal('hidden');
+    expect(getComputedStyle(submit).visibility).to.equal('hidden');
     block.querySelector('textarea').focus();
     expect(document.activeElement).to.not.equal(block.querySelector('textarea'));
+    const tree = await a11ySnapshot();
+    expect(findAccessibilityNode(tree, (node) => node.role === 'textbox')).to.not.exist;
+    expect(findAccessibilityNode(tree, (node) => node.role === 'button' && node.name === submit.value)).to.not.exist;
+
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    block.querySelector('.five-stars').focus();
+    expect(document.activeElement).to.equal(block.querySelector('.five-stars'));
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement).to.equal(outside);
   });
 
-  it('reveals both controls for a feedback-required rating', () => {
+  it('reveals both controls for a feedback-required rating', async () => {
     rate(3);
-    expect(block.querySelector('.slider-comment').hasAttribute('inert')).to.be.false;
-    expect(block.querySelector('input[type=submit]').hasAttribute('inert')).to.be.false;
+    const textarea = block.querySelector('textarea');
+    const submit = block.querySelector('input[type=submit]');
+    expect(getComputedStyle(textarea).visibility).to.equal('visible');
+    expect(getComputedStyle(submit).visibility).to.equal('visible');
+    textarea.focus();
+    expect(document.activeElement).to.equal(textarea);
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement).to.equal(submit);
+    const tree = await a11ySnapshot();
+    expect(findAccessibilityNode(tree, (node) => node.role === 'textbox')).to.exist;
+    expect(findAccessibilityNode(tree, (node) => node.role === 'button' && node.name === submit.value)).to.exist;
   });
 
-  it('keeps submit inert during the countdown state and re-inerts after 3 to 4', () => {
-    rate(4);
-    expect(block.querySelector('.slider-comment').hasAttribute('inert')).to.be.false;
-    expect(block.querySelector('input[type=submit]').hasAttribute('inert')).to.be.true;
+  it('hides Submit whenever its reveal class is absent', async () => {
+    const commentBox = block.querySelector('.slider-comment');
+    commentBox.classList.add('comment--appear');
+    expect(getComputedStyle(block.querySelector('textarea')).visibility).to.equal('visible');
+    expect(getComputedStyle(block.querySelector('input[type=submit]')).visibility).to.equal('hidden');
+    const tree = await a11ySnapshot();
+    expect(findAccessibilityNode(tree, (node) => node.role === 'textbox')).to.exist;
+    const submit = block.querySelector('input[type=submit]');
+    expect(findAccessibilityNode(tree, (node) => node.role === 'button' && node.name === submit.value)).to.not.exist;
     rate(3);
-    expect(block.querySelector('input[type=submit]').hasAttribute('inert')).to.be.false;
-    rate(4);
-    expect(block.querySelector('input[type=submit]').hasAttribute('inert')).to.be.true;
+    expect(getComputedStyle(block.querySelector('input[type=submit]')).visibility).to.equal('visible');
+    commentBox.classList.remove('submit--appear');
+    expect(getComputedStyle(block.querySelector('input[type=submit]')).visibility).to.equal('hidden');
   });
 
-  it('reveals submit when the textarea receives focus', () => {
+  it('reveals Submit to the keyboard when the visible textarea receives focus', async () => {
     rate(4);
-    block.querySelector('textarea').dispatchEvent(new Event('focus'));
-    expect(block.querySelector('input[type=submit]').hasAttribute('inert')).to.be.false;
+    const textarea = block.querySelector('textarea');
+    textarea.focus();
+    expect(document.activeElement).to.equal(textarea);
+    const submit = block.querySelector('input[type=submit]');
+    expect(getComputedStyle(submit).visibility).to.equal('visible');
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement).to.equal(submit);
   });
 });

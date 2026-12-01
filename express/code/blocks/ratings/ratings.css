@@ -276,15 +276,25 @@
 .ratings .slider-comment {
   height: 0px;
   overflow: hidden;
+  visibility: hidden;
   transition: height 0.4s;
 }
 
 .ratings .slider-comment.comment--appear {
   height: 220px;
+  visibility: visible;
 }
 
 .ratings .slider-comment.comment--appear.submit--appear {
   height: 336px;
+}
+
+.ratings .slider-comment [type='submit'] {
+  visibility: hidden;
+}
+
+.ratings .slider-comment.comment--appear.submit--appear [type='submit'] {
+  visibility: visible;
 }
 
 .ratings .slider-comment label {
