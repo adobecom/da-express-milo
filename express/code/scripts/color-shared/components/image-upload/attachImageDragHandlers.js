@@ -12,10 +12,10 @@ export default function attachImageDragHandlers(block, dropzone, dragLayer, load
   let fadeTimer;
   let pickerOpen = false;
   const cancelClear = () => clearTimeout(clearTimer);
-  const dropzoneEl = dropzone.container.querySelector('.image-upload-dropzone');
+  const dropzoneEl = dropzone?.container?.querySelector('.image-upload-dropzone');
 
-  dropzone.input.addEventListener('click', () => { pickerOpen = true; }, { signal });
-  dropzone.input.addEventListener('change', () => { pickerOpen = false; }, { signal });
+  dropzone?.input?.addEventListener('click', () => { pickerOpen = true; }, { signal });
+  dropzone?.input?.addEventListener('change', () => { pickerOpen = false; }, { signal });
   window.addEventListener('focus', () => { pickerOpen = false; }, { signal });
   window.addEventListener('dragenter', (event) => {
     if (pickerOpen) return;
@@ -50,7 +50,9 @@ export default function attachImageDragHandlers(block, dropzone, dragLayer, load
     }
     // Capture sees drops inside Spectrum; the dropzone must still process its own drop.
     event.preventDefault();
-    if (!dropzoneEl.contains(event.target)) dropzone.handleFile(event.dataTransfer.files[0]);
+    const onDropzone = !!dropzoneEl
+      && (event.target === dropzoneEl || dropzoneEl.contains(event.target));
+    if (!onDropzone) dropzone?.handleFile?.(event.dataTransfer.files[0]);
     clearTimeout(fadeTimer);
     fadeTimer = setTimeout(clearDrag, 200);
   }, { capture: true, signal });
@@ -66,11 +68,17 @@ export default function attachImageDragHandlers(block, dropzone, dragLayer, load
   }, { signal });
 
   const syncObserver = new MutationObserver(() => {
-    dragLayer.classList.toggle('is-dragging', block.classList.contains('is-dragging'));
-    loadOverlay.classList.toggle('is-loading', block.classList.contains('is-loading'));
+    dragLayer?.classList.toggle('is-dragging', block.classList.contains('is-dragging'));
+    loadOverlay?.classList.toggle('is-loading', block.classList.contains('is-loading'));
   });
   syncObserver.observe(block, { attributes: true, attributeFilter: ['class'] });
   let removalObserver;
+  const observeAncestors = () => {
+    removalObserver.disconnect();
+    for (let node = block.parentElement; node; node = node.parentElement) {
+      removalObserver.observe(node, { childList: true });
+    }
+  };
   const detach = () => {
     ac.abort();
     cancelClear();
@@ -78,15 +86,17 @@ export default function attachImageDragHandlers(block, dropzone, dragLayer, load
     syncObserver.disconnect();
     removalObserver.disconnect();
     clearDrag();
-    dragLayer.remove();
-    loadOverlay.remove();
+    dragLayer?.remove();
+    loadOverlay?.remove();
   };
   removalObserver = new MutationObserver(() => {
     if (!block.isConnected) {
       detach();
       onRemove?.();
+    } else {
+      observeAncestors();
     }
   });
-  removalObserver.observe(document.body, { childList: true, subtree: true });
+  observeAncestors();
   return detach;
 }

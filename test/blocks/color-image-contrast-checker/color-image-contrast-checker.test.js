@@ -98,7 +98,9 @@ const comparisonSlot = (root) => {
   return { width: (comparison.offsetWidth - gap) / 2, height: comparison.offsetHeight };
 };
 
-describe('Color Image Contrast Checker placeholders and composition', () => {
+describe('Color Image Contrast Checker placeholders and composition', function colorImageContrastCheckerSuite() {
+  this.timeout(10000);
+
   before(async () => {
     await Promise.all([
       '/express/code/styles/styles.css',
@@ -2393,5 +2395,23 @@ describe('Shared page drag lifecycle', () => {
     block.getBoundingClientRect.returns({ top: -200, bottom: -100 });
     block.dispatchEvent(dragEvent('drop', transfer));
     expect(selected.called).to.equal(false);
+  });
+
+  it('tolerates missing overlays and disabled dropzone markup and cleans up after reparenting', async () => {
+    detach();
+    const disabledDropzone = createUploadDropzone({ enabled: false, onFileSelected: selected });
+    const removed = sinon.spy();
+    detach = attachDrag(block, disabledDropzone, null, null, removed);
+    block.classList.add('is-dragging', 'is-loading');
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    block.dispatchEvent(dragEvent('drop', transfer));
+    expect(selected.callCount).to.equal(1);
+    const wrapper = document.createElement('div');
+    document.body.append(wrapper);
+    wrapper.append(block);
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(removed.called).to.equal(false);
+    wrapper.remove();
+    await waitFor(() => removed.calledOnce);
   });
 });

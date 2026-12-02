@@ -37,6 +37,8 @@ const HISTORY_KEY = 'colorImageContrastChecker';
 // Figma "Change color space" timing: 100ms ease-out fade in, 200ms hold, 100ms fade out.
 const RECALC_FADE_MS = 100;
 const RECALC_HOLD_MS = 200;
+// Match buildExtractOverlays.css (.color-extract-loading-progress 1s ease-out forwards).
+const UPLOAD_HOLD_MS = 1000;
 const COLOR_SPACE_STRINGS = { srgb: 'srgb', 'display-p3': 'p3', 'adobe-rgb': 'adobeRgb' };
 // Figma Fill frames show the image pair at ~150% of its Fit size on mobile and tablet.
 const FILL_OVER_FIT = 1.5;
@@ -583,6 +585,7 @@ export default async function decorate(block) {
       const version = imageGeneration;
       request?.abort();
       busy(true);
+      const loadingHold = wait(UPLOAD_HOLD_MS);
       let candidate;
       try {
         // Let the interstitial paint before synchronous profile/GPU work.
@@ -599,6 +602,11 @@ export default async function decorate(block) {
         if (candidate.colorSpace === 'adobe-rgb' && !strings.adobeRgb) {
           candidate.destroy();
           throw new Error('Missing image contrast placeholders: color-image-contrast-checker-adobe-rgb');
+        }
+        await loadingHold;
+        if (destroyed || imageGeneration !== version) {
+          candidate.destroy();
+          return;
         }
         const previous = source;
         const previousSpace = colorSpace;
