@@ -1,7 +1,7 @@
 /* eslint-env mocha */
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
-import { setViewport } from '@web/test-runner-commands';
+import { executeServerCommand, sendKeys, sendMouse, setViewport } from '@web/test-runner-commands';
 import { createExpressTooltip } from '../../../../../express/code/scripts/color-shared/spectrum/components/express-tooltip.js';
 
 async function waitFor(condition, diagnostics = () => '') {
@@ -21,6 +21,7 @@ describe('Express tooltip anchoring', () => {
   beforeEach(async () => {
     viewport = { width: window.innerWidth, height: window.innerHeight };
     await setViewport({ width: 1200, height: 900 });
+    await executeServerCommand('bring-to-front');
     target = document.createElement('button');
     target.type = 'button';
     target.textContent = 'Tooltip target';
@@ -142,6 +143,7 @@ describe('Express tooltip anchoring', () => {
 
   it('supports keyboard focus and Escape without Spectrum reopening the tooltip', async () => {
     const tooltip = await create();
+    await sendKeys({ press: 'Tab' });
     target.focus();
     await expectAnchored(tooltip);
     target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -171,5 +173,40 @@ describe('Express tooltip anchoring', () => {
     tip.destroy();
     expect(target.hasAttribute('aria-describedby')).to.equal(false);
     expect(tip.element.isConnected).to.equal(false);
+  });
+
+  it('opens non-button help on keyboard focus on touch devices without breaking tap toggling', async () => {
+    const matchMedia = window.matchMedia.bind(window);
+    sinon.stub(window, 'matchMedia').callsFake((query) => (
+      query === '(hover: none)' ? { matches: true, media: query } : matchMedia(query)
+    ));
+    const help = document.createElement('span');
+    help.tabIndex = 0;
+    help.textContent = target.textContent;
+    help.style.cssText = target.style.cssText;
+    target.replaceWith(help);
+    target = help;
+    const tooltip = await create();
+    const bounds = target.getBoundingClientRect();
+    const click = () => sendMouse({
+      type: 'click', position: [Math.round(bounds.x + 10), Math.round(bounds.y + 10)],
+    });
+    await click();
+    await expectAnchored(tooltip);
+    await click();
+    expect(tooltip.hasAttribute('open')).to.equal(false);
+    target.blur();
+    await sendKeys({ press: 'Tab' });
+    target.focus();
+    await expectAnchored(tooltip);
+    await sendKeys({ press: 'Enter' });
+    expect(tooltip.hasAttribute('open')).to.equal(true);
+    await sendKeys({ press: 'Escape' });
+    expect(tooltip.hasAttribute('open')).to.equal(false);
+    target.blur();
+    target.focus();
+    await expectAnchored(tooltip);
+    target.blur();
+    expect(tooltip.hasAttribute('open')).to.equal(false);
   });
 });

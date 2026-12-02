@@ -201,12 +201,11 @@ export async function createExpressTooltip(config) {
     targetEl.addEventListener('click', hide, { signal });
   }
 
-  if (!isTouchDevice) {
-    targetEl.addEventListener('focusin', () => {
-      if (targetEl.matches(':focus-visible')) show();
-    }, { signal });
-    targetEl.addEventListener('focusout', hide, { signal });
-  }
+  // Touch devices can also have keyboards; pointer focus must not preempt tap toggling.
+  targetEl.addEventListener('focusin', () => {
+    if (targetEl.matches(':focus-visible')) show();
+  }, { signal });
+  targetEl.addEventListener('focusout', hide, { signal });
 
   targetEl.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && visible) hide();

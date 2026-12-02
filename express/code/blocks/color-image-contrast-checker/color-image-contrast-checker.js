@@ -307,13 +307,13 @@ export default async function decorate(block) {
     const { showExpressToast } = await import('../../scripts/color-shared/spectrum/components/express-toast.js');
     if (!current()) return null;
     announce(message, variant === 'negative' ? 'assertive' : 'polite');
-    return showExpressToast({ message, variant, announce: false });
+    return showExpressToast({ message, variant, announce: !view || destroyed });
   };
-  const report = async (error, message) => {
+  const report = async (error, message, current) => {
     window.lana?.log(`Image contrast: ${error.message}`, {
       tags: 'color-image-contrast-checker', severity: 'error',
     });
-    await toast(message, 'negative');
+    await toast(message, 'negative', current);
   };
   const syncLoadingOverlay = () => {
     if (!loadingOverlay || destroyed) return;
@@ -902,8 +902,9 @@ export default async function decorate(block) {
       trackColorBlockLoad('color-image-contrast-checker');
     }
   } catch (error) {
+    const shouldNotify = !destroyed;
     destroy();
     block.dataset.blockStatus = 'failed';
-    await report(error, uploadStrings.loadError);
+    await report(error, uploadStrings.loadError, () => shouldNotify && !instances.has(block));
   }
 }

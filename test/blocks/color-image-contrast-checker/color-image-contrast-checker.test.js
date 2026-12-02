@@ -489,6 +489,34 @@ describe('Color Image Contrast Checker placeholders and composition', () => {
     expect(() => parseContent(block)).to.throw('Invalid image contrast content row');
   });
 
+  [false, true].forEach((afterView) => {
+    it(`shows and announces fatal initialization errors ${afterView ? 'after' : 'before'} creating the view`, async () => {
+      if (!afterView) delete window.placeholders['color-image-contrast-checker-srgb'];
+      mount();
+      const authoredRows = [...block.children].map((row) => row.outerHTML);
+      await headline(document.querySelector('.color-headline'));
+      if (afterView) {
+        const observer = sinon.stub(window, 'ResizeObserver').callThrough();
+        observer.onFirstCall().throws(new Error('Initialization failed'));
+      }
+      await decorate(block);
+      expect(block.dataset.blockStatus).to.equal('failed');
+      expect([...block.children].map((row) => row.outerHTML)).to.deep.equal(authoredRows);
+      expect(block.querySelector('.icc-panel')).to.equal(null);
+      const toast = document.querySelector('sp-toast[variant="negative"]');
+      try {
+        expect(toast).not.to.equal(null);
+        expect(toast.textContent).to.equal(placeholders['color-image-upload-error']);
+        await waitFor(() => document.getElementById('express-spectrum-live-region')?.textContent
+          .includes(placeholders['color-image-upload-error']));
+        expect(document.getElementById('express-spectrum-live-region').getAttribute('aria-live'))
+          .to.equal('assertive');
+      } finally {
+        toast?.dispatchEvent(new Event('close'));
+      }
+    });
+  });
+
   it('requires actual heading semantics, not bold text masquerading as a heading', () => {
     mount();
     document.querySelector('.color-headline h1').replaceWith(document.createElement('strong'));
