@@ -1,5 +1,6 @@
 const { test, expect } = require('../../utils/test.cjs');
 const { features } = require('./color-explore.spec.cjs');
+const palettesResponse = require('./color-explore.fixtures.cjs');
 const ColorExploreBlock = require('./color-explore.page.cjs');
 const { runAccessibilityTest } = require('../../libs/accessibility.cjs');
 const { runSeoChecks } = require('../../libs/seo-check.cjs');
@@ -17,6 +18,12 @@ test.describe('ColorExploreBlock Test Suite', () => {
     console.info(`[Test Page]: ${testUrl}`);
 
     await test.step('step-1: Navigate to page', async () => {
+      // Public palettes change independently of the code under test.
+      await page.route('**/api/v2/themes?*', (route) => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(palettesResponse),
+      }));
       await page.goto(testUrl);
       await page.waitForLoadState('domcontentloaded');
       await expect(page).toHaveURL(testUrl);
@@ -25,6 +32,7 @@ test.describe('ColorExploreBlock Test Suite', () => {
     await test.step('step-2: Verify block content', async () => {
       await block.waitReady();
       await expect(block.block).toBeVisible();
+      await expect(block.block.locator('div.color-card')).toHaveCount(24);
       const sem = data.semantic;
 
       for (const t of sem.texts) {
