@@ -1,7 +1,7 @@
 /* eslint-env mocha */
 /* eslint-disable no-unused-vars */
 
-import { readFile } from '@web/test-runner-commands';
+import { readFile, setViewport } from '@web/test-runner-commands';
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
 
@@ -282,13 +282,18 @@ describe('Static marquee', () => {
 
     try {
       await loaded;
-      block.querySelectorAll('.column-picture img').forEach((image) => {
+      for (const width of [375, 900]) {
+        await setViewport({ width, height: 900 });
+        const image = block.querySelector(width < 600
+          ? '.column-picture-mobile img'
+          : '.column-picture:not(.column-picture-mobile) img');
         const style = getComputedStyle(image);
         expect(style.transform).to.equal('matrix(1.1, 0, 0, 1.1, 0, 0)');
         expect(style.transitionDuration).to.equal('0s');
-      });
+      }
     } finally {
       stylesheet.remove();
+      await setViewport({ width: 800, height: 600 });
     }
   });
 
