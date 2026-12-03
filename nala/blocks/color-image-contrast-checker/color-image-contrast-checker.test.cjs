@@ -108,6 +108,9 @@ async function checkTooltipPosition(page, target) {
   const content = tooltip.locator('sp-tooltip-openable');
   await expect(tooltip).toHaveAttribute('open', '');
   await expect(tooltip).toHaveAttribute('placement', /^(top|bottom)$/);
+  await expect.poll(() => tooltip.evaluate(
+    (element) => element.shadowRoot.querySelector('sp-overlay').state,
+  )).toBe('opened');
   await expect(content).toBeVisible();
   expect(await tooltip.evaluate((element) => (
     element.shadowRoot.querySelector('sp-overlay').triggerElement
@@ -382,6 +385,7 @@ test.describe('ColorImageContrastCheckerBlock Test Suite', () => {
         await expect(colorTrigger).toHaveAttribute('value', 'srgb');
         await expect(colorTrigger).toBeFocused();
         await expect(colorMenu).toBeHidden();
+        await page.mouse.move(0, 0);
         await block.block.locator('.color-dropdown-trigger').focus();
         await page.keyboard.press('Shift+Tab');
         await expect(colorHelp).toBeFocused();
