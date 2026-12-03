@@ -184,6 +184,10 @@ main .section .blog-feature-marquee p {
   aspect-ratio: 784 / 350;
 }
 
+.blog-feature-marquee-single .blog-feature-marquee-card-media img {
+  object-position: center 20%;
+}
+
 /* Featured badge */
 
 .blog-feature-marquee .blog-feature-marquee-featured-badge {
