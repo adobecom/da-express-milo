@@ -60,6 +60,14 @@ function authorSamples(checker, markup) {
   checker.append(row);
 }
 
+// Per the accessibility audit, samples are standard action buttons: selection is visual only.
+function sampleStates(samples) {
+  return samples.map((sample) => {
+    expect(sample.hasAttribute('aria-pressed')).to.equal(false);
+    return String(sample.classList.contains('is-selected'));
+  });
+}
+
 async function imageFile(width = 13, height = 9) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -1944,7 +1952,7 @@ describe('Color Image Contrast Checker placeholders and composition', function c
       `);
     });
     const samples = [...block.querySelectorAll('.icc-sample')];
-    const states = () => samples.map((sample) => String(sample.classList.contains('is-selected')));
+    const states = () => sampleStates(samples);
     const original = await imageFile();
     let release;
     const fetchSample = sinon.stub(window, 'fetch');
@@ -2011,8 +2019,7 @@ describe('Color Image Contrast Checker placeholders and composition', function c
       samples[1].click();
       await waitFor(() => currentBlock.getAttribute('aria-busy') === 'false');
       render?.restore();
-      expect(samples.map((sample) => String(sample.classList.contains('is-selected'))))
-        .to.deep.equal(['true', 'false']);
+      expect(sampleStates(samples)).to.deep.equal(['true', 'false']);
       expect(block.querySelector('.icc-frame img').src).to.equal(originalUrl);
       expect(save.disabled).to.equal(attempt === 2);
       expect(announcements.callCount).to.equal(1);
@@ -2025,8 +2032,7 @@ describe('Color Image Contrast Checker placeholders and composition', function c
     expect([canvas.width, canvas.height]).to.deep.equal([13, 9]);
     expect(save.disabled).to.equal(false);
     expect(announcements.callCount).to.equal(2);
-    expect(samples.map((sample) => String(sample.classList.contains('is-selected'))))
-      .to.deep.equal(['true', 'false']);
+    expect(sampleStates(samples)).to.deep.equal(['true', 'false']);
   });
 
   it('preserves selection when the picker is canceled and clears it on custom upload and drop', async () => {
@@ -2046,9 +2052,9 @@ describe('Color Image Contrast Checker placeholders and composition', function c
     sinon.stub(input, 'click');
     block.querySelector('[data-action="replace"]').click();
     input.dispatchEvent(new Event('cancel'));
-    expect(String(sample.classList.contains('is-selected'))).to.equal('true');
+    expect(sampleStates([sample])).to.deep.equal(['true']);
     await upload();
-    expect(String(sample.classList.contains('is-selected'))).to.equal('false');
+    expect(sampleStates([sample])).to.deep.equal(['false']);
     sample.click();
     await waitFor(() => block.getAttribute('aria-busy') === 'false');
     const drop = new Event('drop', { bubbles: true, cancelable: true });
@@ -2057,7 +2063,7 @@ describe('Color Image Contrast Checker placeholders and composition', function c
     });
     block.querySelector('.image-upload-dropzone').dispatchEvent(drop);
     await waitFor(() => block.getAttribute('aria-busy') === 'false');
-    expect(String(sample.classList.contains('is-selected'))).to.equal('false');
+    expect(sampleStates([sample])).to.deep.equal(['false']);
   });
 
   it('ignores superseded sample responses while color-space changes preserve the active load', async () => {

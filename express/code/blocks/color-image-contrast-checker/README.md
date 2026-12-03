@@ -111,8 +111,10 @@ Decorative overlays and shadows leave the 343px row, 6px gaps, 5:7 crop and
 8px image radius unchanged. Keyboard focus uses the dark image border alongside
 its independent blue focus ring.
 
+Samples are standard action buttons, not toggles, per the accessibility audit;
+they have no `aria-pressed`. Selection is visual only (`is-selected`).
 Only the sample supplying the successfully decoded and rendered current image
-is selected (`aria-pressed="true"`); all others remain false. Loading a sample
+is selected; all others remain unselected. Loading a sample
 does not select it prematurely. Failed fetches, decoding or rendering and
 canceling the replacement picker retain the current selection. A successful
 custom upload or drop, browser Back to the upload view, and teardown clear it.
