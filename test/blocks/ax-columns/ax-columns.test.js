@@ -3,6 +3,7 @@
 
 import { readFile } from '@web/test-runner-commands';
 import { expect } from '@esm-bundle/chai';
+import sinon from 'sinon';
 
 const locales = { '': { ietf: 'en-US', tk: 'hah7vzn.css' } };
 const imports = await Promise.all([import('../../../express/code/scripts/utils.js'), import('../../../express/code/scripts/scripts.js')]);
@@ -24,6 +25,7 @@ const [buttonLight, color, fullsize, highlight, icon, iconWithSibling, iconList,
 );
 
 const marqueeNoBackground = await readFile({ path: './mocks/marquee-no-background.html' });
+const staticMarquee = await readFile({ path: './mocks/static-marquee.html' });
 
 describe('Columns', () => {
   it('Columns exists', async () => {
@@ -254,6 +256,65 @@ describe('Logo injection', () => {
     expect(logo).to.exist;
     expect(logo.classList.contains('marquee-eyebrow-logo-wide')).to.be.true;
     expect(logo.alt).to.equal('Adobe Acrobat X Adobe Express co-brand logo');
+  });
+});
+
+describe('Static marquee', () => {
+  function renderMarquee() {
+    const authored = new DOMParser().parseFromString(staticMarquee, 'text/html');
+    document.body.replaceChildren(...authored.body.children);
+    return document.querySelector('.ax-columns');
+  }
+
+  afterEach(() => sinon.restore());
+
+  it('Keeps both responsive images at the larger size without a transition', async () => {
+    const block = renderMarquee();
+    await decorate(block);
+    const stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href = '/express/code/blocks/ax-columns/ax-columns.css';
+    const loaded = new Promise((resolve, reject) => {
+      stylesheet.addEventListener('load', resolve, { once: true });
+      stylesheet.addEventListener('error', reject, { once: true });
+    });
+    document.head.append(stylesheet);
+
+    try {
+      await loaded;
+      block.querySelectorAll('.column-picture img').forEach((image) => {
+        const style = getComputedStyle(image);
+        expect(style.transform).to.equal('matrix(1.1, 0, 0, 1.1, 0, 0)');
+        expect(style.transitionDuration).to.equal('0s');
+      });
+    } finally {
+      stylesheet.remove();
+    }
+  });
+
+  [true, false].forEach((complete) => {
+    it(`Keeps authored pictures without popups when images are ${complete ? 'cached' : 'loading'}`, async () => {
+      const block = renderMarquee();
+      const pictures = [...block.querySelectorAll('picture')].slice(1);
+      pictures.forEach((pictureElement) => {
+        sinon.stub(pictureElement.querySelector('img'), 'complete').get(() => complete);
+      });
+      const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+      await decorate(block);
+      const cells = [...block.querySelectorAll('.column-picture')];
+      cells.forEach((cell) => {
+        cell.querySelector('img').dispatchEvent(new Event('load'));
+        cell.dispatchEvent(new MouseEvent('mouseleave'));
+      });
+      clock.tick(2100);
+
+      expect([...block.querySelectorAll('picture')]).to.deep.equal(pictures);
+      expect(block.querySelectorAll('img').length).to.equal(2);
+      expect(block.querySelector('.corner-overlay, .animating-out, .reset-position')).to.not.exist;
+      expect(block.querySelector('h1').textContent).to.equal('Create a presentation');
+      expect(block.style.getPropertyValue('--bg-image')).to.not.equal('');
+    });
   });
 });
 
