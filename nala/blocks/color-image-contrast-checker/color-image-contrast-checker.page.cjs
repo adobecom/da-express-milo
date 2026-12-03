@@ -28,22 +28,25 @@ class ColorImageContrastCheckerBlock {
 
   async checkSynchronizedScroll() {
     const panes = this.panel.locator('.icc-frame');
-    await panes.nth(0).evaluate((pane) => {
-      pane.scrollTop = pane.scrollHeight;
-      pane.scrollLeft = pane.scrollWidth;
+    const positions = () => panes.evaluateAll((frames) => frames.map((frame) => {
+      const image = frame.firstElementChild.getBoundingClientRect();
+      return { left: image.left, top: image.top };
+    }));
+    const before = await positions();
+    await this.comparison.evaluate((scroller) => {
+      scroller.scrollTo(scroller.scrollWidth, scroller.scrollHeight);
     });
-    await expect.poll(() => panes.evaluateAll((frames) => (
-      frames[0].scrollTop === frames[1].scrollTop
-      && frames[0].scrollLeft === frames[1].scrollLeft
-    ))).toBe(true);
-    expect(await panes.nth(0).evaluate((pane) => pane.scrollTop + pane.scrollLeft))
-      .toBeGreaterThan(0);
-    await panes.nth(1).evaluate((pane) => {
-      pane.scrollTop = 0;
-      pane.scrollLeft = 0;
+    await expect.poll(() => this.comparison.evaluate(
+      (scroller) => scroller.scrollTop + scroller.scrollLeft,
+    )).toBeGreaterThan(0);
+    const after = await positions();
+    ['left', 'top'].forEach((axis) => {
+      expect(before[0][axis] - after[0][axis])
+        .toBeCloseTo(before[1][axis] - after[1][axis], 1);
     });
-    await expect.poll(() => panes.nth(0).evaluate((pane) => (
-      pane.scrollTop + pane.scrollLeft
+    await this.comparison.evaluate((scroller) => scroller.scrollTo(0, 0));
+    await expect.poll(() => this.comparison.evaluate((scroller) => (
+      scroller.scrollTop + scroller.scrollLeft
     ))).toBe(0);
   }
 

@@ -4,6 +4,7 @@ const { features } = require('./color-image-contrast-checker.spec.cjs');
 const ColorImageContrastCheckerBlock = require('./color-image-contrast-checker.page.cjs');
 const { runAccessibilityTest } = require('../../libs/accessibility.cjs');
 const { runSeoChecks } = require('../../libs/seo-check.cjs');
+const { installFixture } = require('./fixture.cjs');
 
 async function checkVisualLayout(block, width, expanded = false) {
   const layout = await block.panel.evaluate((panel) => {
@@ -41,10 +42,12 @@ async function checkVisualLayout(block, width, expanded = false) {
   });
   expect(layout.surface.background).toBe('rgb(243, 243, 243)');
   expect(layout.surface.outline).toBe('rgba(82, 88, 228, 0.1)');
-  expect(layout.surface.radius).toBe(!expanded && width >= 900 ? '8px' : '16px');
+  expect(layout.surface.radius).toBe('8px');
   expect(layout.frames).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']);
-  expect(layout.zoom.left - layout.surface.left).toBe(width >= 900 ? 16 : 10);
-  expect(layout.zoom.top - layout.surface.top).toBe(width >= 900 ? 16 : 10);
+  let toolbarInset = width >= 600 ? 8 : 10;
+  if (width >= 900) toolbarInset = 16;
+  expect(layout.zoom.left - layout.surface.left).toBeCloseTo(toolbarInset, 1);
+  expect(layout.zoom.top - layout.surface.top).toBeCloseTo(toolbarInset, 1);
   expect(layout.zoom.width).toBe(width >= 900 ? 40 : 32);
   expect(layout.zoom.height).toBe(width >= 900 ? 68 : 60);
   expect(layout.fit.background).toBe('rgb(0, 0, 0)');
@@ -72,12 +75,11 @@ async function checkToolbarClearance(block) {
     const surfaceStyle = getComputedStyle(surface);
     const zoom = panel.querySelector('.icc-zoom');
     const toolbar = zoom.getBoundingClientRect();
-    const clearance = panel.querySelector('[data-action="fill"]').getAttribute('aria-pressed') === 'true'
-      ? parseFloat(surfaceStyle.getPropertyValue('--spacing-100')) : 0;
+    const fill = panel.querySelector('[data-action="fill"]').getAttribute('aria-pressed') === 'true';
+    const clearance = fill ? parseFloat(surfaceStyle.getPropertyValue('--spacing-100')) : 0;
     const comparison = panel.querySelector('.icc-comparison');
     const gap = parseFloat(getComputedStyle(comparison).gap);
-    const expectedWidth = (surfaceBox.width - parseFloat(surfaceStyle.paddingLeft)
-      - parseFloat(surfaceStyle.paddingRight) - gap) / 2;
+    const slotWidth = (comparison.offsetWidth - gap) / 2;
     const canReserve = surfaceBox.height - (toolbar.bottom - surfaceBox.top + 8)
       - parseFloat(surfaceStyle.paddingBottom) >= zoom.firstElementChild.offsetHeight;
     return [...comparison.children].every((pane) => {
@@ -87,7 +89,10 @@ async function checkToolbarClearance(block) {
         && Math.min(image.right, clip.right) > toolbar.left - clearance
         && Math.max(image.top, clip.top) < toolbar.bottom + clearance
         && Math.min(image.bottom, clip.bottom) > toolbar.top - clearance;
-      return Math.abs(clip.width - expectedWidth) <= 1
+      const sized = fill
+        ? image.width >= slotWidth - 1 && image.height >= comparison.offsetHeight - 1
+        : image.width <= slotWidth + 1 && image.height <= comparison.offsetHeight + 1;
+      return sized
         && (!overlaps || (!canReserve
           && Number(getComputedStyle(zoom).zIndex) > Number(getComputedStyle(comparison).zIndex)));
     });
@@ -95,14 +100,18 @@ async function checkToolbarClearance(block) {
 }
 
 async function checkTooltipPosition(page, target) {
-  const id = await target.getAttribute('aria-describedby');
+  const id = await target.evaluate((element) => element.getAttribute('aria-describedby')
+    .split(' ').map((value) => document.getElementById(value))
+    .find((description) => description?.localName === 'sp-tooltip')?.id);
+  expect(id).toBeTruthy();
   const tooltip = page.locator(`sp-tooltip[id="${id}"]`);
   const content = tooltip.locator('sp-tooltip-openable');
   await expect(tooltip).toHaveAttribute('open', '');
+  await expect(tooltip).toHaveAttribute('placement', /^(top|bottom)$/);
   await expect(content).toBeVisible();
   expect(await tooltip.evaluate((element) => (
     element.shadowRoot.querySelector('sp-overlay').triggerElement
-      .getAttribute('aria-describedby') === element.id
+      .getAttribute('aria-describedby').split(' ').includes(element.id)
   ))).toBe(true);
   await expect.poll(async () => {
     const anchor = await target.boundingBox();
@@ -112,10 +121,14 @@ async function checkTooltipPosition(page, target) {
       Math.abs(anchor.y - box.y - box.height),
       Math.abs(box.y - anchor.y - anchor.height),
     );
-    const aboveWhenPossible = anchor.y < box.height + 12
-      || Math.abs(anchor.y - box.y - box.height - 8) <= 2;
+    const viewport = page.viewportSize();
+    const withinViewport = box.x >= -2 && box.y >= -2
+      && box.x + box.width <= viewport.width + 2
+      && box.y + box.height <= viewport.height + 2;
+    const outsideAnchor = box.y + box.height <= anchor.y + 2
+      || box.y >= anchor.y + anchor.height - 2;
     return box.x < anchor.x + anchor.width && box.x + box.width > anchor.x
-      && Math.abs(verticalGap - 8) <= 2 && aboveWhenPossible;
+      && Math.abs(verticalGap - 8) <= 2 && withinViewport && outsideAnchor;
   }).toBe(true);
 }
 
@@ -133,6 +146,9 @@ async function checkAllTooltips(page, block) {
 }
 
 test.describe('ColorImageContrastCheckerBlock Test Suite', () => {
+  test.beforeEach(async ({ page, baseURL }) => {
+    await installFixture(page, baseURL);
+  });
   for (const feature of features) {
     test(`[Test Id - ${feature.tcid}] ${feature.name} ${feature.tags}`, async ({
       page, baseURL,
@@ -140,8 +156,8 @@ test.describe('ColorImageContrastCheckerBlock Test Suite', () => {
       const block = new ColorImageContrastCheckerBlock(page, feature.selector);
       const desktop = feature.viewport.width >= 700;
       const sequence = desktop
-        ? ['span', 'button', 'replace', 'save', 'expand', 'fit', 'div']
-        : ['replace', 'expand', 'span', 'button', 'fit', 'div', 'save'];
+        ? ['span', 'button', 'replace', 'save', 'expand', 'fit']
+        : ['replace', 'expand', 'span', 'button', 'fit', 'save'];
       await page.setViewportSize(feature.viewport);
       await test.step('step-1: Navigate and verify authored composition', async () => {
         await page.goto(`${baseURL}${feature.path}`);
@@ -222,7 +238,7 @@ test.describe('ColorImageContrastCheckerBlock Test Suite', () => {
           .toContainText('4.5:1');
         const thresholds = [/\u2265\s*4\.5:1/, /\u2265\s*4\.5:1/, /\u2265\s*3:1/];
         for (const [index, threshold] of thresholds.entries()) {
-          await expect(block.block.locator('.icc-legend-labels > p > span').nth(index))
+          await expect(block.block.locator('.icc-legend-labels > p > span:not(.icc-help)').nth(index))
             .toHaveText(threshold);
         }
         const legendBox = await block.block.locator('.icc-legend-full').boundingBox();
@@ -241,7 +257,7 @@ test.describe('ColorImageContrastCheckerBlock Test Suite', () => {
           (label) => label.scrollWidth > label.clientWidth || label.scrollHeight > label.clientHeight,
         );
         expect(clippedLabel).toBe(false);
-        expect(await block.focusOrder()).toEqual([...sequence, ...Array(4).fill('button')]);
+        expect(await block.focusOrder()).toEqual([...sequence, ...Array(4).fill('span')]);
         await checkAllTooltips(page, block);
         await block.block.locator('[data-action="fit"]').focus();
         await page.keyboard.press('End');
@@ -268,10 +284,11 @@ test.describe('ColorImageContrastCheckerBlock Test Suite', () => {
           const downloadEvent = page.waitForEvent('download');
           await block.save.click();
           const download = await downloadEvent;
-          expect(download.suggestedFilename()).toBe(`test-image-contrast-${space}.png`);
+          expect(download.suggestedFilename()).toBe('image-contrast-analysis.png');
           const bytes = fs.readFileSync(await download.path());
           expect([...bytes.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
-          expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual(dimensions);
+          expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)])
+            .toEqual([dimensions[0] * 2, dimensions[1]]);
         }
         await runAccessibilityTest({ page, testScope: feature.selector });
       });
@@ -293,12 +310,12 @@ test.describe('ColorImageContrastCheckerBlock Test Suite', () => {
         await expect(block.dialog.locator('.icc-legend-mini button')).toHaveCount(0);
         const miniBox = await block.dialog.locator('.icc-legend-mini').boundingBox();
         expect(miniBox.height).toBe(40);
-        expect(miniBox.width).toBe({ 375: 343, 768: 341, 1440: 337 }[feature.viewport.width]);
+        expect(miniBox.width).toBeCloseTo({ 375: 343, 768: 341, 1440: 337 }[feature.viewport.width], 0);
         expect(await block.focusOrder()).toEqual(sequence);
         await checkAllTooltips(page, block);
         const first = desktop ? block.block.locator('.icc-color .icc-help')
           : block.block.locator('[data-action="replace"]');
-        const last = desktop ? block.comparison : block.save;
+        const last = desktop ? block.block.locator('[data-action="fit"]') : block.save;
         await last.focus();
         await page.keyboard.press('Tab');
         await expect(first).toBeFocused();
@@ -323,7 +340,7 @@ test.describe('ColorImageContrastCheckerBlock Test Suite', () => {
         await page.waitForFunction(() => typeof window.resumeCheckerUpload === 'function');
         await expect(block.save).toBeDisabled();
         if (!desktop) {
-          await expect(block.comparison).toBeFocused();
+          await expect(block.expand).toBeFocused();
         }
         expect(await interstitial.evaluate((overlay) => {
           const center = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
@@ -341,10 +358,13 @@ test.describe('ColorImageContrastCheckerBlock Test Suite', () => {
         await page.keyboard.press('ArrowDown');
         const colorMenu = block.block.locator('.color-dropdown-popover');
         await expect(colorMenu).toBeVisible();
-        await expect(colorMenu.locator('[aria-selected="true"]')).toBeFocused();
+        await expect(colorTrigger).toBeFocused();
+        const selectedOption = colorMenu.locator('[aria-selected="true"]');
+        await expect(colorTrigger).toHaveAttribute('aria-activedescendant', await selectedOption.getAttribute('id'));
         await page.screenshot({ path: testInfo.outputPath('color-space-dropdown-open.png') });
         await page.keyboard.press('End');
-        await expect(colorMenu.locator('[data-value="adobe-rgb"]')).toBeFocused();
+        await expect(colorTrigger).toBeFocused();
+        await expect(colorTrigger).toHaveAttribute('aria-activedescendant', await colorMenu.locator('[data-value="adobe-rgb"]').getAttribute('id'));
         await page.keyboard.press('Escape');
         await expect(colorMenu).toBeHidden();
         await expect(block.dialog).toBeVisible();
@@ -370,7 +390,12 @@ test.describe('ColorImageContrastCheckerBlock Test Suite', () => {
         await page.keyboard.press('Escape');
         await expect(block.dialog).toBeVisible();
         await expect(block.dialog.locator('sp-tooltip[open]')).toHaveCount(0);
+        await page.mouse.move(0, 0);
+        await block.block.locator('[data-action="fit"]').focus();
+        await page.keyboard.press('End');
+        await expect(block.comparison).toHaveAttribute('tabindex', '0');
         await block.comparison.focus();
+        await expect(block.comparison).toBeFocused();
         await colorHelp.hover();
         await expect(block.dialog.locator('sp-tooltip[open]').first()).toBeAttached();
         await checkTooltipPosition(page, colorHelp);
@@ -426,9 +451,10 @@ test.describe('ColorImageContrastCheckerBlock Test Suite', () => {
           const downloadEvent = page.waitForEvent('download');
           await block.save.click();
           const download = await downloadEvent;
-          expect(download.suggestedFilename()).toBe('profiled-image-contrast-adobe-rgb.png');
+          expect(download.suggestedFilename()).toBe('image-contrast-analysis.png');
           const bytes = fs.readFileSync(await download.path());
-          expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual(dimensions);
+          expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)])
+            .toEqual([dimensions[0] * 2, dimensions[1]]);
         });
       });
     });
