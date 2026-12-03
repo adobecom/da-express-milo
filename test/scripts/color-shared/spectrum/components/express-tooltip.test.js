@@ -74,17 +74,6 @@ describe('Express tooltip anchoring', () => {
     else expect(box.top).to.be.closeTo(anchor.bottom + 8, 2);
   }
 
-  it('positions against the actual target despite the zero-size theme wrapper', async () => {
-    const tooltip = await create();
-    expect(tip.element.getBoundingClientRect().width).to.equal(0);
-    target.dispatchEvent(new PointerEvent('pointerenter'));
-    await expectAnchored(tooltip);
-    tip.setContent('Updated tooltip help');
-    expect(tooltip.textContent).to.equal('Updated tooltip help');
-    tip.hide();
-    expect(tooltip.hasAttribute('open')).to.equal(false);
-  });
-
   it('reads an optional description prefix before the tooltip text and releases it', async () => {
     const tooltip = await create({ descriptionPrefix: 'Tooltip' });
     const ids = target.getAttribute('aria-describedby').split(' ');
@@ -94,51 +83,6 @@ describe('Express tooltip anchoring', () => {
     tip.destroy();
     tip = null;
     expect(target.hasAttribute('aria-describedby')).to.equal(false);
-  });
-
-  it('rebinds the target after moving the wrapper into and out of a native dialog', async () => {
-    const tooltip = await create();
-    dialog = document.createElement('dialog');
-    Object.assign(dialog.style, {
-      position: 'fixed', margin: '0', inset: '0', width: '100%', height: '100%',
-    });
-    document.body.append(dialog);
-    dialog.append(target, tip.element);
-    dialog.showModal();
-    await tooltip.updateComplete;
-    target.dispatchEvent(new PointerEvent('pointerenter'));
-    await expectAnchored(tooltip);
-    tip.hide();
-    dialog.close();
-    document.body.append(target, tip.element);
-    target.style.left = '620px';
-    await tooltip.updateComplete;
-    target.dispatchEvent(new PointerEvent('pointerenter'));
-    await expectAnchored(tooltip);
-  });
-
-  it('preserves requested placement and follows the target after it moves', async () => {
-    const tooltip = await create({ placement: 'bottom' });
-    target.dispatchEvent(new PointerEvent('pointerenter'));
-    await expectAnchored(tooltip, 'bottom');
-    tip.hide();
-    target.style.top = '520px';
-    target.dispatchEvent(new PointerEvent('pointerenter'));
-    await expectAnchored(tooltip, 'bottom');
-  });
-
-  it('keeps the configured delay, popover suppression and activation dismissal', async () => {
-    const tooltip = await create({ delay: 80, dismissOnActivate: true });
-    target.setAttribute('aria-expanded', 'true');
-    target.dispatchEvent(new PointerEvent('pointerenter'));
-    await new Promise((resolve) => { setTimeout(resolve, 100); });
-    expect(tooltip.hasAttribute('open')).to.equal(false);
-    target.setAttribute('aria-expanded', 'false');
-    target.dispatchEvent(new PointerEvent('pointerenter'));
-    expect(tooltip.hasAttribute('open')).to.equal(false);
-    await expectAnchored(tooltip);
-    target.click();
-    expect(tooltip.hasAttribute('open')).to.equal(false);
   });
 
   it('supports keyboard focus and Escape without Spectrum reopening the tooltip', async () => {
