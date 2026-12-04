@@ -503,6 +503,27 @@ describe('createToolbar', () => {
       expect(cb.firstCall.args[0]).to.have.property('palette');
     });
 
+    it('ignores repeat Save clicks while the first is still loading (opens one drawer)', async () => {
+      // Fresh module instance so drawer state from earlier tests can't leak in.
+      const modulePath = '../../../../express/code/scripts/color-shared/toolbar/createToolbarComponent.js';
+      const { createToolbar: freshCreateToolbar } = await import(`${modulePath}?repeat-click`);
+      window.adobeIMS = { isSignedInUser: () => false };
+      let resolveCtx;
+      const getLibraryContext = sinon.stub().returns(new Promise((r) => { resolveCtx = r; }));
+      const toolbar = freshCreateToolbar(defaultOptions({ getLibraryContext }));
+      document.body.appendChild(toolbar.element);
+
+      const saveBtn = toolbar.element.querySelector('sp-action-button[label="Save this palette to your Library"]');
+      saveBtn.click();
+      saveBtn.click();
+      resolveCtx({ libraries: [], provider: null });
+      await new Promise((r) => setTimeout(r, 300));
+
+      expect(getLibraryContext.calledOnce).to.be.true;
+      expect(document.querySelectorAll('.ax-drawer-panel').length).to.equal(1);
+      delete window.adobeIMS;
+    });
+
     it('on("cta", cb) fires when CTA button clicked', () => {
       const onCTA = sinon.stub();
       const toolbar = createToolbar(defaultOptions({ onCTA }));

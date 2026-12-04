@@ -117,7 +117,7 @@ dropdown.setSuggestions([
 
 ### `loadMiloStyle(path)`
 
-Lazily loads a CSS file via Milo's `loadStyle` utility. The path is relative to `codeRoot`.
+Lazily loads a CSS file via Milo's `loadStyle` utility. The path is relative to `codeRoot`. Resolves only once the stylesheet has loaded (or failed): concurrent calls for the same file share one promise, and a `<link>` that already exists but is still downloading is awaited rather than treated as loaded.
 
 ```javascript
 await loadMiloStyle('scripts/color-shared/components/search-bar/styles/search-bar.css');
