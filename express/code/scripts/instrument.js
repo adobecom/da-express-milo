@@ -908,8 +908,6 @@ export function trackButtonClick(a) {
       }
     } else if (a.closest('.template')) {
       adobeEventName = appendLinkText(adobeEventName, a);
-    } else if (a.closest('.tabs-ax .tab-list-container')) {
-      adobeEventName += `${a.closest('.tabs-ax')?.id}:${a.id}`;
       // Default clicks
     } else {
       adobeEventName = appendLinkText(adobeEventName, a);
@@ -981,24 +979,6 @@ function decorateAnalyticsEvents() {
     const target = event.target.closest?.('a, [data-ll], [daa-ll]');
     if (target) {
       trackButtonClick(target);
-    }
-  });
-
-  // for tracking split action block notch and underlay background
-  d.addEventListener('splitactionloaded', () => {
-    const $notch = d.querySelector('main .split-action .notch');
-    const $underlay = d.querySelector('main .split-action .underlay');
-
-    if ($notch) {
-      $notch.addEventListener('click', () => {
-        trackButtonClick($notch);
-      });
-    }
-
-    if ($underlay) {
-      $underlay.addEventListener('click', () => {
-        trackButtonClick($underlay);
-      });
     }
   });
 

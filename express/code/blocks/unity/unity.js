@@ -114,22 +114,18 @@ export default async function init(el) {
 
   const element = el.querySelector('span');
   const verbUploadBlock = el.closest('.section')?.querySelector(
-    '.resume-hero, .verb-express-hero, .verb-dropzone',
+    '.verb-express-hero, .verb-dropzone',
   );
   if (!element && !verbUploadBlock) return;
   const unitylibs = getUnityLibs();
   if (verbUploadBlock) {
     const uploadBlockType = [
-      'resume-hero',
       'verb-express-hero',
       'verb-dropzone',
     ].find((className) => verbUploadBlock.classList.contains(className));
     let limitsModule;
 
     switch (uploadBlockType) {
-      case 'resume-hero':
-        limitsModule = '../resume-hero/resume-hero.js';
-        break;
       case 'verb-express-hero':
         limitsModule = '../verb-express-hero/verb-express-hero.js';
         break;
@@ -145,11 +141,9 @@ export default async function init(el) {
       Object.assign(LIMITS, verbUploadLimits);
     }
   }
-  const configuredBlockVerb = verbUploadBlock
+  const blockVerb = verbUploadBlock
     ? [...verbUploadBlock.classList].find((className) => LIMITS[className])
     : null;
-  const blockVerb = configuredBlockVerb
-    || (verbUploadBlock?.classList.contains('resume-hero') ? 'resume-builder' : null);
   const iconVerb = element?.classList?.[1]?.replace('icon-', '');
   const verb = blockVerb || iconVerb;
   if (!verb) return;

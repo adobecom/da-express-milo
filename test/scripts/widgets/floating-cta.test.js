@@ -128,11 +128,11 @@ describe('Floating CTA hero delay', () => {
 
   it('reveals after the hero fully exits the viewport', async () => {
     document.body.innerHTML = `
-      <div class="resume-hero"></div>
+      <div class="verb-express-hero"></div>
       <div class="floating-button-wrapper">
         <div class="floating-button"></div>
       </div>`;
-    const hero = document.querySelector('.resume-hero');
+    const hero = document.querySelector('.verb-express-hero');
     const wrapper = document.querySelector('.floating-button-wrapper');
     const button = document.querySelector('.floating-button');
     let heroBottom = 500;
