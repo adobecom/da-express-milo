@@ -4,6 +4,7 @@ import {
   readBlockConfig,
   addTempWrapperDeprecated,
   toClassName,
+  getMetadata,
 } from '../../scripts/utils.js';
 import { createOptimizedPicture } from '../../scripts/utils/media.js';
 
@@ -493,6 +494,8 @@ async function getConfigTagOverride(config) {
   const tag = sanitizeTag(config.tags);
   if (!tag) return '';
   const key = `blog-tag-${toClassName(tag)}`;
+  const metadataLabel = sanitizeTag(getMetadata(key));
+  if (metadataLabel) return metadataLabel;
   const label = sanitizeTag(await replaceKey(key, getConfig()));
   return label && label !== key && label !== key.replaceAll('-', ' ') ? label : titleCase(tag);
 }
