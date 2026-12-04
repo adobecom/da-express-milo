@@ -3,6 +3,7 @@ import {
   getLibs,
   readBlockConfig,
   addTempWrapperDeprecated,
+  toClassName,
 } from '../../scripts/utils.js';
 import { createOptimizedPicture } from '../../scripts/utils/media.js';
 
@@ -487,9 +488,13 @@ function titleCase(value) {
 // A post's own category can differ from the tag a section is filtered by (e.g. a
 // "Featured" post can still carry a "design" tag), so the badge must reflect the
 // filter, not the post's unrelated category. Only safe for a single configured tag.
-function getConfigTagOverride(config) {
+async function getConfigTagOverride(config) {
   if (!config.tags || Array.isArray(config.tags)) return '';
-  return titleCase(sanitizeTag(config.tags));
+  const tag = sanitizeTag(config.tags);
+  if (!tag) return '';
+  const key = `blog-tag-${toClassName(tag)}`;
+  const label = sanitizeTag(await replaceKey(key, getConfig()));
+  return label && label !== key && label !== key.replaceAll('-', ' ') ? label : titleCase(tag);
 }
 
 function updateBlogTags(block, tagValue) {
@@ -554,7 +559,8 @@ async function decorateBlogPosts(blogPostsElements, config, offset = 0, gridModu
     getDateFormatter(newLanguage);
   }
 
-  const blogTagOverride = getBlogTagOverride(blogPostsElements) || getConfigTagOverride(config);
+  const blogTagOverride = getBlogTagOverride(blogPostsElements)
+    || await getConfigTagOverride(config);
 
   if (isHero) {
     const card = await getHeroCard(posts[0], dateFormatter, blogTagOverride);
