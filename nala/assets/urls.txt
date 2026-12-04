@@ -187,6 +187,9 @@ https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/text/text-lo
 https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/toc-seo/toc-seo
 https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/toc-seo/toc-seo-blog
 
+https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/toggle-bar/toggle-bar
+https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/toggle-bar/toggle-bar-sticky
+https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/toggle-bar/toggle-bar-float-sticky
 
 https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/tutorials/tutorials
 https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/tutorials/tutorials-twoperrow
