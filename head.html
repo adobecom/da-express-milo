@@ -140,9 +140,12 @@
     }
     preload(`${libs}/styles/styles.css`, 'preload', 'style');
     if (meta('theme') !== 'doodlebug') preload('/express/code/styles/styles.css', 'preload', 'style');
-    // Only grid-marquee opts into hero-fast (FAST_HERO_BLOCKS in scripts.js).
+    // Blocks supporting hero-fast are listed in FAST_HERO_BLOCKS in scripts.js. Pages using
+    // the ax-columns marquee set `hero-fast-block` to `ax-columns-marquee` so we preload its files.
     if (['on', 'force'].includes(meta('hero-fast'))) {
-      const base = `${origin}/express/code/blocks/grid-marquee/grid-marquee`;
+      const base = meta('hero-fast-block') === 'ax-columns-marquee'
+        ? `${origin}/express/code/blocks/ax-columns/marquee/ax-columns-marquee`
+        : `${origin}/express/code/blocks/grid-marquee/grid-marquee`;
       preload(`${base}.css`, 'preload', 'style');
       preload(`${base}.js`, 'modulepreload');
     }

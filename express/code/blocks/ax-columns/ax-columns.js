@@ -11,7 +11,7 @@ import { addHeaderSizing, formatSalesPhoneNumber } from '../../scripts/utils/loc
 import {
   splitAndAddVariantsWithDash,
 } from '../../scripts/utils/decorate.js';
-import { addFreePlanWidget } from '../../scripts/widgets/free-plan.js';
+import { applyBackgroundRow } from './ax-columns-bg.js';
 import { displayVideoModal, hideVideoModal, isVideoLink } from '../../scripts/widgets/video.js';
 import BlockMediator from '../../scripts/block-mediator.min.js';
 import {
@@ -252,85 +252,6 @@ function addHeaderClass(block, size) {
   }
 }
 
-function setupCornerOverlayAnimation(cell) {
-  cell.addEventListener('mouseleave', () => {
-    cell.classList.add('animating-out');
-
-    setTimeout(() => {
-      cell.classList.remove('animating-out');
-      cell.classList.add('reset-position');
-    }, 250);
-  });
-}
-
-function createCornerOverlays(cell) {
-  const overlays = [
-    { src: '/express/code/blocks/ax-columns/img/resize-button.png', class: 'top-left' },
-    { src: '/express/code/blocks/ax-columns/img/users.png', class: 'top-right' },
-    { src: '/express/code/blocks/ax-columns/img/ai-image-edit.png', class: 'bottom-left', width: 47, height: 104 },
-    { src: '/express/code/blocks/ax-columns/img/gen-ai-panel.png', class: 'bottom-right' },
-    { src: '/express/code/blocks/ax-columns/img/cursor-small.svg', class: 'bottom-center', width: 26, height: 26 },
-  ];
-
-  overlays.forEach((overlay) => {
-    const img = createTag('img', {
-      class: `corner-overlay ${overlay.class}`,
-      src: overlay.src,
-      alt: '',
-      fetchpriority: 'low',
-      loading: 'lazy',
-      ...(overlay.width && { width: overlay.width }),
-      ...(overlay.height && { height: overlay.height }),
-    });
-    cell.appendChild(img);
-  });
-
-  setupCornerOverlayAnimation(cell);
-}
-
-function getOptimalImageSize() {
-  if (window.innerWidth <= 600) return 400; // Mobile (covers ~350px column + 170% scaling)
-  if (window.innerWidth <= 900) return 600; // Tablet (covers ~520px column)
-  return 900; // Desktop+ (covers 884px background area at 170% scaling)
-}
-
-// Add preconnect hints for faster CDN connections
-function addImagePreconnects(imageUrl) {
-  if (!imageUrl) return;
-
-  try {
-    const url = new URL(imageUrl, window.location.href);
-    // Only add preconnect if image is served from different origin
-    if (url.origin !== window.location.origin) {
-      const existingPreconnect = document.querySelector(`link[rel="preconnect"][href="${url.origin}"]`);
-      if (!existingPreconnect) {
-        const link = document.createElement('link');
-        link.rel = 'preconnect';
-        link.fetchPriority = 'high';
-        link.href = url.origin;
-        link.crossOrigin = 'anonymous';
-        document.head.appendChild(link);
-      }
-    }
-  } catch (e) {
-    // Invalid URL, ignore
-  }
-}
-
-// A CSS background is only discovered after style recalc, so the browser fetches it late
-// and at low priority. For the marquee variants that background is the LCP element, so
-// preload it explicitly. Same shape as banner-bg.js and search-marquee.js.
-function preloadBackgroundImage(imageUrl) {
-  if (!imageUrl || document.head.querySelector(`link[rel="preload"][href="${imageUrl}"]`)) return;
-
-  const link = document.createElement('link');
-  link.rel = 'preload';
-  link.as = 'image';
-  link.href = imageUrl;
-  link.fetchPriority = 'high';
-  document.head.appendChild(link);
-}
-
 function markVideoToGifImagesDecorative(scope) {
   if (!scope) return;
   scope.querySelectorAll('img[alt]').forEach((img) => {
@@ -345,6 +266,12 @@ function markVideoToGifImagesDecorative(scope) {
 }
 
 export default async function decorate(block) {
+  if (block.classList.contains('marquee')) {
+    const { default: initMarquee } = await import('./marquee/ax-columns-marquee.js');
+    await initMarquee(block);
+    return;
+  }
+
   await Promise.all([import(`${getLibs()}/utils/utils.js`)]).then(([utils]) => {
     ({ createTag, getMetadata, getConfig } = utils);
   });
@@ -357,29 +284,9 @@ export default async function decorate(block) {
 
   const rows = Array.from(block.children);
 
-  // Handle background images for marquee and hero-animation-overlay variants
-  let bgPreloaded = false;
-  if (block.classList.contains('marquee') || block.classList.contains('hero-animation-overlay')) {
-    const background = rows.shift();
-    const bgImg = background?.querySelector('img');
-    block.firstElementChild?.remove();
-    if (bgImg) {
-      // Create optimized image URL for CSS background (immediate)
-      const url = new URL(bgImg.src, window.location.href);
-      const { pathname } = url;
-      const width = getOptimalImageSize();
-      const optimizedImageUrl = `${pathname}?width=${width}&format=webply&optimize=medium`;
-
-      // Set CSS variable for the optimized background image
-      block.style.setProperty('--bg-image', `url("${optimizedImageUrl}")`);
-
-      // This background is the LCP element - give it a high priority preload
-      preloadBackgroundImage(optimizedImageUrl);
-      bgPreloaded = true;
-
-      // Add preconnect immediately for background images
-      addImagePreconnects(bgImg.src);
-    }
+  // The hero-animation-overlay variant takes its background image from the first row
+  if (block.classList.contains('hero-animation-overlay')) {
+    applyBackgroundRow(block, rows.shift());
   }
 
   if (block.classList.contains('xl-heading')) {
@@ -522,78 +429,6 @@ export default async function decorate(block) {
         if (pictureCellCount === 2) {
           cell.classList.add('column-picture-mobile');
         }
-
-        const isMarquee = block.classList.contains('marquee');
-        if (isMarquee) {
-          // Bg marquee blocks are always above the fold - apply critical optimizations
-          const allImages = cell.querySelectorAll('img');
-          allImages.forEach((img) => {
-            // Essential loading optimizations
-            img.removeAttribute('loading');
-            img.setAttribute('loading', 'eager');
-            img.setAttribute('fetchpriority', 'high');
-
-            // Image sizing optimization
-            const url = new URL(img.src, window.location.href);
-            const { pathname } = url;
-            const optimalWidth = getOptimalImageSize();
-
-            // Update src with better size and format
-            const newSrc = `${pathname}?width=${optimalWidth}&format=webply&optimize=medium`;
-            if (img.src !== newSrc) {
-              img.src = newSrc;
-            }
-
-            // Update width/height attributes to match downloaded dimensions
-            img.setAttribute('width', optimalWidth);
-            img.setAttribute('height', Math.round(optimalWidth * (352 / 600))); // Maintain aspect ratio
-          });
-
-          // Add preconnect for faster CDN connections
-          const firstImg = cell.querySelector('img');
-          if (firstImg) {
-            addImagePreconnects(firstImg.src);
-          }
-
-          // Handle preload for first image only. When a background image exists it is the
-          // LCP element and has already been preloaded above, so preloading this picture
-          // too would only compete with it for bandwidth.
-          if (pictureCellCount === 1 && !bgPreloaded) {
-            const preloadImg = cell.querySelector('img');
-            if (preloadImg?.src && !document.querySelector(`link[href="${preloadImg.src}"]`)) {
-              const link = document.createElement('link');
-              link.rel = 'preload';
-              link.fetchPriority = 'high';
-              link.as = 'image';
-              link.href = preloadImg.src;
-              document.head.appendChild(link);
-            }
-          }
-
-          // Delay decorative elements until main image loads to prioritize LCP
-          const mainImg = cell.querySelector('img');
-          if (mainImg) {
-            let overlaysCreated = false;
-            const createOverlaysDelayed = () => {
-              if (!overlaysCreated) {
-                overlaysCreated = true;
-                createCornerOverlays(cell);
-              }
-            };
-
-            if (mainImg.complete) {
-              // Image already loaded, delay slightly to avoid blocking
-              setTimeout(createOverlaysDelayed, 100);
-            } else {
-              // Wait for main image load, with fallback timeout
-              mainImg.addEventListener('load', createOverlaysDelayed, { once: true });
-              setTimeout(createOverlaysDelayed, 2000); // Fallback in case load event doesn't fire
-            }
-          } else {
-            // No main image, create overlays immediately but with lower priority
-            createCornerOverlays(cell);
-          }
-        }
       }
 
       const $pars = cell.querySelectorAll('p');
@@ -626,17 +461,6 @@ export default async function decorate(block) {
         }
       });
     }
-  }
-
-  // add free plan widget to first columns block on every page except blog
-  if (document.querySelector('main .ax-columns.marquee') === block && ['on', 'yes'].includes(getMetadata('marquee-inject-logo')?.toLowerCase())) {
-    addFreePlanWidget(
-      block.querySelector('.button-container')
-        || block.querySelector('.con-button')?.parentElement
-        || block.querySelector(
-          ':scope .column:not(.hero-animation-overlay,.columns-picture)',
-        ),
-    );
   }
 
   if (document.querySelector('main > div > div') === block) {
