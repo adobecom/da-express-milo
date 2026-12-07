@@ -39,6 +39,18 @@ describe('ax-columns marquee renderCritical', () => {
     expect(block.querySelector('a').getAttribute('aria-label')).to.contain('Start now');
   });
 
+  it('marks hosted video links as video columns', () => {
+    document.body.innerHTML = `
+<div class="ax-columns marquee">
+  <div><div><picture><img src="/bg.jpg" alt=""></picture></div></div>
+  <div><div><h1>Title</h1></div><div><a href="https://example.com/media_abc123.mp4">https://example.com/media_abc123.mp4</a></div></div>
+</div>`;
+    const block = document.querySelector('.ax-columns');
+    renderCritical(block);
+    expect(block.querySelector('.column-video')).to.exist;
+    expect(block.querySelector('.columns-video')).to.exist;
+  });
+
   it('is idempotent', () => {
     document.body.innerHTML = fullMarquee;
     const block = document.querySelector('.ax-columns');

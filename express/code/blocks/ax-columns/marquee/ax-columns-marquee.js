@@ -13,6 +13,7 @@ import {
 } from '../../../scripts/utils/media.js';
 import { addHeaderSizing } from '../../../scripts/utils/location-utils.js';
 import { splitAndAddVariantsWithDash } from '../../../scripts/utils/decorate.js';
+import { isVideoLink } from '../../../scripts/widgets/video.js';
 import {
   addImagePreconnects,
   applyBackgroundRow,
@@ -109,6 +110,18 @@ function markVideoToGifImagesDecorative(scope) {
   });
 }
 
+// Hosted video links (e.g. /media_*.mp4) turn the cell into a video column; the spacing
+// and button styling in the CSS key off these classes.
+function markVideoColumn(cell, aTag) {
+  cell.querySelectorAll(':scope a.button, :scope a.con-button').forEach((button) => {
+    if (button === aTag) return;
+    (button.closest('.button-container') || button).remove();
+  });
+  aTag.setAttribute('rel', 'nofollow');
+  cell.classList.add('column-video');
+  cell.parentElement.classList.add('columns-video');
+}
+
 /**
  * Synchronous first paint of the marquee: no Milo, no placeholders, no fetch.
  * Safe to call before Milo's setConfig. Returns false when the structure is not the
@@ -142,6 +155,8 @@ export function renderCritical(block) {
         // unwrap single picture if wrapped in p tag, see https://github.com/adobe/helix-word2md/issues/662
         pics[0].closest('div').insertBefore(pics[0], pics[0].parentNode);
       }
+
+      if (isVideoLink(aTag?.href)) markVideoColumn(cell, aTag);
 
       if (aTag?.textContent.trim().startsWith('https://')) {
         if (aTag.href.endsWith('.mp4')) transformLinkToAnimation(aTag);
@@ -237,6 +252,16 @@ function scheduleCornerOverlays(block) {
   });
 }
 
+async function trackVideoColumns(block) {
+  if (!block.querySelector('.column-video')) return;
+  const { appendLinkText, getExpressLandingPageType, sendEventToAnalytics } = await import('../../../scripts/instrument.js');
+  const eventName = appendLinkText(`adobe.com:express:cta:learn:columns:${getExpressLandingPageType()}:`, block.querySelector('a'));
+  block.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sendEventToAnalytics(eventName);
+  });
+}
+
 export default async function init(block) {
   await loadCss(CSS_HREF);
 
@@ -261,6 +286,7 @@ export default async function init(block) {
   }
 
   scheduleCornerOverlays(block);
+  trackVideoColumns(block);
 
   // add free plan widget to first marquee on every page except blog
   if (document.querySelector('main .ax-columns.marquee') === block && isOn('marquee-inject-logo')) {
