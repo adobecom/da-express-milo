@@ -397,7 +397,7 @@ const FAST_HERO_BLOCKS = {
 
   // Same absolute URLs Milo's loadBlock uses (config.codeRoot is origin-prefixed), so its
   // loadStyle dedupes the stylesheet and its import() hits the same module instance.
-  // For ax-columns, Milo loads ax-columns.js, which imports this same marquee module.
+  // For ax-columns, Milo loads the import-free ax-columns.js, which dispatches to this module.
   const base = `${window.location.origin}/express/code/blocks/${fastHero.path}`;
   const cssLoaded = new Promise((resolve) => {
     const link = document.createElement('link');
