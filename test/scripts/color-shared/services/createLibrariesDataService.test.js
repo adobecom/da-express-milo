@@ -101,6 +101,22 @@ describe('createLibrariesDataService', () => {
     expect(libraries[0].items[1].tags).to.deep.equal(['sunset']);
   });
 
+  it('keeps recently created palettes in user libraries', async () => {
+    fetchUserLibraries.resolves({ libraries: [{ id: 'lib-1', name: 'Brand' }] });
+    fetchLibraryElements.resolves({
+      elements: [{
+        id: 'recent-theme',
+        name: 'Recent',
+        type: THEME_ELEMENT_TYPE,
+        createdAt: Date.parse('2026-11-02T00:00:00Z'),
+        representations: [{ 'colortheme#data': { swatches: ['#FFFFFF'] } }],
+      }],
+    });
+
+    const libraries = await fetchLibrariesWithElements();
+    expect(libraries[0].items[0].id).to.equal('recent-theme');
+  });
+
   it('filters out libraries with no color content', async () => {
     fetchUserLibraries.resolves({
       libraries: [
