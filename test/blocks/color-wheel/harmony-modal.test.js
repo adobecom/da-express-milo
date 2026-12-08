@@ -107,8 +107,25 @@ describe('color harmony modal content', () => {
       'rgb(79, 64, 128)',
     ]);
 
-    view.element.querySelector('.color-harmony-modal-confirm').click();
+    const confirm = view.element.querySelector('.color-harmony-modal-confirm');
+    expect(confirm.getAttribute('daa-ll')).to.equal('apply-harmony:triad');
+    confirm.click();
     expect(confirmed).to.deep.equal(['TRIAD']);
+  });
+
+  it('uses an English, dash-separated harmony name in the apply analytics link name', () => {
+    const splitView = createHarmonyModalContent({
+      rules: [{
+        value: 'SPLIT_COMPLEMENTARY',
+        label: 'Complementaire divisee',
+        description: 'Split complementary colors.',
+        imageSrc: '/express/code/blocks/color-wheel/harmony-thumbnails/split-complementary.png',
+        previewColors: ['#1900AB', '#3C00FF', '#00FF0E'],
+      }],
+      selectedValue: 'SPLIT_COMPLEMENTARY',
+    });
+    expect(splitView.element.querySelector('.color-harmony-modal-confirm').getAttribute('daa-ll'))
+      .to.equal('apply-harmony:split-complementary');
   });
 
   it('supports arrow, Home, and End navigation with announced selection state', () => {

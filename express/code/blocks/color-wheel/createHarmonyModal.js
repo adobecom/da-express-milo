@@ -27,6 +27,12 @@ export function ensureHarmonyModalStyles() {
   return stylesLoadPromise;
 }
 
+// Always English (from the rule value, not the localized label): apply-harmony:split-complementary
+function getApplyHarmonyLinkName(value) {
+  const name = String(value ?? '').trim().toLowerCase().replace(/[\s_]+/g, '-');
+  return `apply-harmony:${name}`;
+}
+
 function createPaletteSummary(colors = []) {
   const palette = createTag('span', {
     class: 'color-harmony-card-palette',
@@ -63,6 +69,10 @@ function createHarmonyModalContent({
     'aria-labelledby': titleId,
   });
   const cards = [];
+  const confirmButton = createTag('button', {
+    type: 'button',
+    class: 'color-harmony-modal-confirm',
+  });
   let pendingValue = rules.some((rule) => rule.value === selectedValue)
     ? selectedValue
     : rules[0]?.value;
@@ -108,6 +118,7 @@ function createHarmonyModalContent({
     const selectedRule = rules.find((rule) => rule.value === value);
     if (!selectedRule) return;
     pendingValue = value;
+    confirmButton.setAttribute('daa-ll', getApplyHarmonyLinkName(value));
     cards.forEach((card) => {
       const selected = card.dataset.harmonyValue === value;
       card.setAttribute('aria-checked', String(selected));
@@ -172,11 +183,8 @@ function createHarmonyModalContent({
 
   const footer = createTag('footer', { class: 'color-harmony-modal-footer' });
   const footerContent = createTag('div', { class: 'color-harmony-modal-footer-content' });
-  const confirmButton = createTag('button', {
-    type: 'button',
-    class: 'color-harmony-modal-confirm',
-  });
   confirmButton.textContent = confirmLabel;
+  confirmButton.setAttribute('daa-ll', getApplyHarmonyLinkName(pendingValue));
   confirmButton.addEventListener('click', () => {
     if (pendingValue) onConfirm(pendingValue);
   });
