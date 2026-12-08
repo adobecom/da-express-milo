@@ -14,6 +14,13 @@ async function exerciseFeature({ page, baseURL, feature, mobile, android }) {
   if (mobile) mode = frictionless ? 'frictionless' : 'legacy';
   const { semantic } = content[mode];
 
+  if (mobile) {
+    // Chat invitations can appear asynchronously over the sticky fork CTAs.
+    await page.addLocatorHandler(page.locator('.adbmsgAEPInvitationPopUp'), async (popup) => {
+      await popup.locator('.adbmsgAEPPopUpCloseBtn').click();
+    });
+  }
+
   await test.step('Navigate to the metadata-driven fixture', async () => {
     await page.goto(testUrl, { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(testUrl);
