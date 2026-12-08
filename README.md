@@ -57,6 +57,101 @@ both control sets share the same action-menu history. Breakpoint changes only
 reset the desktop expanded view, preserving the palette, harmony, selected tab,
 uploaded image, and undo/redo history without rebuilding the block.
 
+### Color Template Search
+
+Color-based template search is enabled by default without a feature flag.
+On pages with a `color-seo-hero`, the matching `template-x` query sends the
+authored six-digit hex as `color` while retaining the color-name `q`, authored
+limit (30 on Color pages), collection, and eligibility filters. Invalid hex
+values are omitted. No tolerance is sent, leaving that choice to TES.
+The authenticated local proxy mode below defaults tolerance to `balanced`.
+Color requests time out after 15 seconds. Responses without a next cursor
+end pagination; keyword fallback responses can continue paging as before.
+
+For local Color development using published content:
+
+```sh
+npm exec -- aem up --url https://main--express-color--adobecom.aem.live --port 3001 --no-open
+```
+
+Open `http://localhost:3001/meanings/red`.
+
+For localhost color searches, also start the ephemeral XCS proxy in a second
+terminal after setting `XCS_API_KEY` to the supplied test key:
+
+```sh
+npm run up:color-search
+```
+
+The browser calls `http://127.0.0.1:3002/v3/content`. This localhost-only proxy
+forwards to PR #784's ephemeral XCS deployment, sets the stage template collection,
+and supplies the API key server-side. Corporate network access is required.
+Inspect the exposed `X-Color-Search` response header for TES/fallback diagnostics.
+The proxy preserves the request's query, color, limit, filters, and optional
+`colorTolerance`, and does not silently fall back to production on failure.
+
+If the response reports `fallback;reason=no-eligible`, none of the TES candidates
+were hydrated for that request. A `fallback;reason=tes-error` header means the TES
+call failed. Neither response verifies color-match quality.
+Deployed pages and non-color searches still use the production Adobe search proxy;
+production color matching depends on the XCS/TES rollout.
+
+To use the real local content-search-service instead of the ephemeral deployment:
+
+```sh
+cd ../content-search-service
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
+./gradlew --offline bootJar -x lintKotlin -x formatKotlin -x test
+read -rs 'XCS_TEST_HYDRATION_API_KEY?Authorized production XCS API key: '
+export XCS_TEST_HYDRATION_API_KEY
+curl -fL --output build/netty-resolver-dns-native-macos-4.1.112.Final-osx-aarch_64.jar \
+  https://repo.maven.apache.org/maven2/io/netty/netty-resolver-dns-native-macos/4.1.112.Final/netty-resolver-dns-native-macos-4.1.112.Final-osx-aarch_64.jar
+"$JAVA_HOME/bin/java" \
+  -cp build/libs/content-search-service.jar:build/netty-resolver-dns-native-macos-4.1.112.Final-osx-aarch_64.jar \
+  org.springframework.boot.loader.launch.JarLauncher \
+  --spring.profiles.active=local,local-color \
+  --spring.config.additional-location=file:src/main/resources/
+```
+
+The extra ARM64 DNS library fixes the bundled Intel resolver mismatch on Apple
+Silicon. Its version must match the Netty version bundled in the executable JAR.
+
+The ignored `application-local-color.yml` overlay binds XCS to `127.0.0.1:8080`,
+selects the stage template collection and authenticated stage TES gateway, and
+sets overfetch to 1.5. The `local` profile supplies stage collection and IMS settings.
+The existing local test-only `TestXcsHydrator` fetches TES candidate details through
+`https://spark-search.adobe.io/v3/content`, using the production template collection
+and an authorized API key supplied as `XCS_TEST_HYDRATION_API_KEY`. Configure
+`tes.test-hydration-xcs-endpoint`, `tes.test-hydration-xcs-api-key`, and
+`tes.test-hydration-collection-id` only in the ignored local overlay. Normal USS
+lookup remains on stage; this path does not call production USS with a stage token.
+Rebuild the JAR after backend source changes: an older JAR without the helper
+silently uses normal stage hydration instead. Verified local responses for Dark Red
+and Indigo return 30 items with `X-Color-Search: tes;tolerance=balanced`.
+TES uses `https://hz-template-embeddings-service-stage.ff.adobe.io`, with
+`api-key: ${service.api-key}` and `use-service-token: true`. Authentication remains
+enabled; use the existing stage credentials in the private local configuration.
+Do not commit credentials or paste tokens into chat.
+
+In the proxy terminal, set `XCS_API_KEY` to `spark-content-search` and securely
+provide a valid gateway token using terminal input, then start the proxy:
+
+```sh
+read -rs 'XCS_GATEWAY_TOKEN?Gateway token: '
+export XCS_GATEWAY_TOKEN
+XCS_API_KEY=spark-content-search npm run up:color-search
+```
+
+When `XCS_GATEWAY_TOKEN` is set, the proxy calls only `127.0.0.1:8080`, uses the
+stage collection, and adds the gateway header server-side. It never exposes
+the token to the browser. Unset this variable to return to ephemeral mode.
+Local XCS errors and fallback diagnostics are preserved, with no proxy fallback
+to another service. XCS itself can return keyword fallback results.
+Compare results against TES using the same tolerance, limit, free licensing and
+en-US locale; a direct TES request without locale can return a different set.
+
+Run the local proxy tests with `node --test scripts/tests/color-search-proxy.test.mjs`.
+
 ## Testing
 ```sh
 npm run test

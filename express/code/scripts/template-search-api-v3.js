@@ -213,8 +213,20 @@ export function trackSearch(eventName, searchID = generateSearchId()) {
   // todo: also send the search ID to a separate event. Ask Linh Nguyen.
 }
 
-const memoizedFetch = memoize((url, headers) => fetch(url, headers)
-  .then((r) => (r.ok ? r.json() : null)), { ttl: 30 * 1000 });
+const memoizedFetch = memoize(async (url, options, timeout = 0) => {
+  const controller = timeout ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeout) : null;
+  try {
+    const requestOptions = controller ? { ...options, signal: controller.signal } : options;
+    const response = await fetch(url, requestOptions);
+    return response.ok ? await response.json() : null;
+  } catch (error) {
+    if (error.name === 'AbortError') return null;
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}, { ttl: 30 * 1000 });
 
 async function fetchSearchUrl({
   limit,
@@ -223,8 +235,8 @@ async function fetchSearchUrl({
   sort,
   q,
   collectionId,
+  color,
 }) {
-  const base = 'https://www.adobe.com/express-search-api-v3';
   const collectionIdParam = `collectionId=${collectionId}`;
   const queryType = 'search';
   const queryParam = `&queryType=${queryType}`;
@@ -239,15 +251,23 @@ async function fetchSearchUrl({
     'Oldest to Newest': '&orderBy=createDate',
   }[sort] || sort || '';
   const qParam = q && q !== '{{q}}' ? `&q=${q}` : '';
+  const colorHex = typeof color === 'string' ? color.replace(/^#/, '') : '';
+  const colorParam = /^[0-9a-f]{6}$/i.test(colorHex) ? `&color=${colorHex.toLowerCase()}` : '';
+  const localColorSearch = Boolean(colorParam)
+    && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+  const base = localColorSearch
+    ? 'http://127.0.0.1:3002/v3/content'
+    : 'https://www.adobe.com/express-search-api-v3';
+  const timeout = colorParam ? 15000 : 0;
   // workaround to prevent akamai prod cache pollution causing cors issues in aem envs
-  const envParam = new URL(base).host === window.location.host ? '' : '&ax-env=stage';
+  const envParam = localColorSearch || new URL(base).host === window.location.host ? '' : '&ax-env=stage';
   const url = encodeURI(
-    `${base}?${collectionIdParam}${queryParam}${qParam}${limitParam}${startParam}${sortParam}${filterStr}${envParam}`,
+    `${base}?${collectionIdParam}${queryParam}${qParam}${colorParam}${limitParam}${startParam}${sortParam}${filterStr}${envParam}`,
   );
 
   const langs = extractLangs(filters.locales);
   if (langs.length === 0) {
-    return memoizedFetch(url);
+    return memoizedFetch(url, undefined, timeout);
   }
 
   const headers = {};
@@ -258,7 +278,7 @@ async function fetchSearchUrl({
     headers['x-express-pref-lang'] = prefLang; // Language Boosting
   }
 
-  const res = await memoizedFetch(url, { headers });
+  const res = await memoizedFetch(url, { headers }, timeout);
   if (!res) return res;
   if (langs.length > 1 && supportedLanguages.includes(prefLang)) {
     // a template can have many regions but only 1 language, so we group by language
