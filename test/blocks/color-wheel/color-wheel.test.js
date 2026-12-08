@@ -3,8 +3,6 @@
 import { expect } from '@esm-bundle/chai';
 import ColorThemeExpressController from '../../../express/code/scripts/color-shared/controllers/ColorThemeExpressController.js';
 
-window.isTestEnv = true;
-
 const {
   normalizeSwatchHexes,
   harmonyRulesForSwatchCount,

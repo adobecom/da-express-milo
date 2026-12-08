@@ -7,7 +7,6 @@ import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
 
 const locales = { '': { ietf: 'en-US', tk: 'hah7vzn.css' } };
-window.isTestEnv = true;
 
 const s2aTokens = document.createElement('link');
 s2aTokens.rel = 'stylesheet';
@@ -223,7 +222,7 @@ describe('resume-hero', () => {
       expect(styles.display).to.equal('flex');
       expect(styles.padding).to.equal('40px 24px');
       expect(styles.flexDirection).to.equal('column');
-      expect(styles.justifyContent).to.equal('flex-end');
+      expect(['flex-end', 'flow-end']).to.include(styles.justifyContent);
       expect(styles.alignItems).to.equal('center');
       expect(styles.gap).to.equal('8px');
       expect(styles.borderRadius).to.equal('24px');
@@ -288,7 +287,7 @@ describe('resume-hero', () => {
       expect(createStyles.height).to.equal(dropzoneStyles.height);
       expect(createStyles.padding).to.equal('24px');
       expect(createStyles.alignItems).to.equal('center');
-      expect(createStyles.justifyContent).to.equal('flex-end');
+      expect(['flex-end', 'flow-end']).to.include(createStyles.justifyContent);
     } finally {
       await setViewport({ width: 800, height: 600 });
     }

@@ -9,7 +9,7 @@
 
   const flagMeta = document.querySelector('meta[name="head-loaded"]');
   const headAlreadyLoaded = flagMeta.content === 'true';
-  const LOCALES = ['ae_ar', 'ae_en', 'africa', 'ar', 'ara', 'at', 'au', 'be_en', 'be_fr', 'be_nl', 'bg', 'br', 'ca_fr', 'ca', 'ch_de', 'ch_fr', 'ch_it', 'cl', 'cn', 'co', 'cr', 'cy_en', 'cz', 'de', 'dk', 'ec', 'ee', 'eg_ar', 'eg_en', 'el', 'es', 'fi', 'fr', 'gr_el', 'gr_en', 'gt', 'hk_en', 'hk_zh', 'hu', 'id_en', 'id_id', 'ie', 'il_en', 'il_he', 'in_hi', 'in', 'it', 'jp', 'kr', 'kw_ar', 'kw_en', 'la', 'lt', 'lu_de', 'lu_en', 'lu_fr', 'lv', 'mena_ar', 'mena_en', 'mt', 'mx', 'my_en', 'my_ms', 'ng', 'nl', 'no', 'nz', 'pe', 'ph_en', 'ph_fil', 'pl', 'pr', 'pt', 'qa_ar', 'qa_en', 'ro', 'ru', 'sa_ar', 'sa_en', 'se', 'sg', 'si', 'sk', 'th_en', 'th_th', 'tr', 'tw', 'ua', 'uk', 'vn_en', 'vn_vi', 'za'];
+  const LOCALES = ['ae_ar', 'ae_en', 'africa', 'ar', 'ara', 'at', 'au', 'be_en', 'be_fr', 'be_nl', 'bg', 'br', 'ca_fr', 'ca', 'ch_de', 'ch_fr', 'ch_it', 'cl', 'cn', 'co', 'cr', 'cy_en', 'cz', 'de', 'dk', 'ec', 'ee', 'eg_ar', 'eg_en', 'el', 'es', 'fi', 'fr', 'gr_el', 'gr_en', 'gt', 'hk_en', 'hk_zh', 'hu', 'id_en', 'id_id', 'ie', 'il_en', 'il_he', 'in_hi', 'in', 'it', 'jp', 'kr', 'kw_ar', 'kw_en', 'la', 'lt', 'lu_de', 'lu_en', 'lu_fr', 'lv', 'mena_ar', 'mena_en', 'mt', 'mx', 'my_en', 'my_ms', 'ng', 'nl', 'no', 'nz', 'pe', 'ph_en', 'ph_fil', 'pl', 'pr', 'pt', 'qa_ar', 'qa_en', 'ro', 'ru', 'sa_ar', 'sa_en', 'se', 'sg', 'si', 'sk', 'th_en', 'th_th', 'tr', 'tw', 'ua', 'uk', 'vn_en', 'vn_vi', 'za', 'zh-hant'];
 
   (() => {
     function log(message, severity) {
@@ -111,6 +111,40 @@
 
     if (isAllowedAgent && !headAlreadyLoaded) {
       fetchAndParseSitemap();
+    }
+  })();
+
+  // Global styles and the hero-fast block are otherwise discovered only after scripts.js ->
+  // utils.js -> Milo. Start them at parse time. utils.js is deliberately not hinted here: it is
+  // preloaded via site-config Link headers (MWPW-205712). Milo's styles href mirrors setLibs()
+  // in express/code/scripts/utils.js.
+  (function preloadCriticalPath() {
+    if (headAlreadyLoaded) return;
+    const preload = (href, rel, as) => {
+      const link = document.createElement('link');
+      link.rel = rel;
+      link.href = href;
+      if (as) link.as = as;
+      document.head.append(link);
+    };
+    const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.content.trim().toLowerCase();
+    const { hostname, search, origin } = window.location;
+    let libs = '/libs';
+    if (['.aem.', '.hlx.', '.stage.', 'local', '.da.'].some((i) => hostname.includes(i))) {
+      const branch = new URLSearchParams(search).get('milolibs') || 'main';
+      if (!/^[a-zA-Z0-9_-]+$/.test(branch)) return;
+      if (branch === 'local') libs = 'http://localhost:6456/libs';
+      else if (!(branch === 'main' && hostname.includes('.stage.'))) {
+        libs = branch.includes('--') ? `https://${branch}.aem.live/libs` : `https://${branch}--milo--adobecom.aem.live/libs`;
+      }
+    }
+    preload(`${libs}/styles/styles.css`, 'preload', 'style');
+    if (meta('theme') !== 'doodlebug') preload('/express/code/styles/styles.css', 'preload', 'style');
+    // Only grid-marquee opts into hero-fast (FAST_HERO_BLOCKS in scripts.js).
+    if (['on', 'force'].includes(meta('hero-fast'))) {
+      const base = `${origin}/express/code/blocks/grid-marquee/grid-marquee`;
+      preload(`${base}.css`, 'preload', 'style');
+      preload(`${base}.js`, 'modulepreload');
     }
   })();
 

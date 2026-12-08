@@ -41,12 +41,9 @@ describe('createToolbar', () => {
     }
   });
 
-  beforeEach(() => {
-    window.isTestEnv = true;
-  });
-
   afterEach(() => {
     window.isTestEnv = false;
+    delete window.adobeIMS;
     sinon.restore();
     document.body.innerHTML = '';
   });
@@ -491,7 +488,18 @@ describe('createToolbar', () => {
       delete window.lana;
     });
 
+    // Resolves once the drawer panel is attached, which happens in the same tick
+    // open() marks the drawer open, so closeDrawer() can then tear it down.
+    async function waitForDrawerPanel(timeout = 2000) {
+      const start = Date.now();
+      while (!document.querySelector('.ax-drawer-panel')) {
+        if (Date.now() - start > timeout) throw new Error('Drawer panel never attached');
+        await new Promise((r) => setTimeout(r, 20));
+      }
+    }
+
     it('on("save", cb) fires when CC Library button clicked', async () => {
+      window.adobeIMS = { isSignedInUser: () => false };
       const mockCtx = createMockGetLibraryContext([], null);
       const toolbar = createToolbar(defaultOptions({ getLibraryContext: mockCtx }));
       document.body.appendChild(toolbar.element);
@@ -505,6 +513,29 @@ describe('createToolbar', () => {
 
       expect(cb.calledOnce).to.be.true;
       expect(cb.firstCall.args[0]).to.have.property('palette');
+
+      await waitForDrawerPanel();
+      toolbar.closeDrawer();
+    });
+
+    it('ignores repeat Save clicks while the first is still loading (opens one drawer)', async () => {
+      window.adobeIMS = { isSignedInUser: () => false };
+      let resolveCtx;
+      const getLibraryContext = sinon.stub().returns(new Promise((r) => { resolveCtx = r; }));
+      const toolbar = createToolbar(defaultOptions({ getLibraryContext }));
+      document.body.appendChild(toolbar.element);
+
+      const saveBtn = toolbar.element.querySelector('sp-action-button[label="Save this palette to your Library"]');
+      saveBtn.click();
+      saveBtn.click();
+      resolveCtx({ libraries: [], provider: null });
+      await waitForDrawerPanel();
+      await new Promise((r) => setTimeout(r, 100));
+
+      expect(getLibraryContext.calledOnce).to.be.true;
+      expect(document.querySelectorAll('.ax-drawer-panel').length).to.equal(1);
+
+      toolbar.closeDrawer();
     });
 
     it('on("cta", cb) fires when CTA button clicked', () => {

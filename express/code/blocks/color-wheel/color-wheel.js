@@ -11,6 +11,7 @@ import loadColorExtractPlaceholders from '../../scripts/color-shared/i18n/loadCo
 // elements at module evaluation starts downloads in parallel with the heavy JS
 // imports below — no need to await a loadStyle helper first.
 const CSS_DEPS = [
+  '/express/code/scripts/color-shared/components/dropdown/dropdown.css',
   '/express/code/scripts/color-shared/components/strips/color-strip.css',
   '/express/code/scripts/color-shared/components/image-upload/image-upload.css',
   '/express/code/scripts/color-shared/components/image-extract/buildExtractOverlays.css',

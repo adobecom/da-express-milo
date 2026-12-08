@@ -12,7 +12,6 @@ const { default: decorate } = imports[1];
 
 describe('Floating Button', () => {
   before(() => {
-    window.isTestEnv = true;
     window.hlx = {};
     window.floatingCta = [
       {
@@ -90,14 +89,14 @@ describe('Floating Button', () => {
     }
   });
 
-  it('suppresses the floating CTA until a listed reveal-after block section passes', async () => {
+  ['color-extract', 'color-image-contrast-checker'].forEach((revealBlock) => it(`suppresses the floating CTA until the ${revealBlock} section passes`, async () => {
     document.body.innerHTML = `<main>
-      <div class="section"><div class="color-extract"></div></div>
+      <div class="section"><div class="${revealBlock}"></div></div>
       <div class="section">
         <div class="floating-button meta-powered"><div>desktop</div></div>
       </div>
     </main>`;
-    const uploadSection = document.querySelector('.color-extract').closest('.section');
+    const uploadSection = document.querySelector(`.${revealBlock}`).closest('.section');
     uploadSection.getBoundingClientRect = () => ({ bottom: 500 });
     const main = document.querySelector('main');
     const append = main.append.bind(main);
@@ -114,7 +113,7 @@ describe('Floating Button', () => {
     expect(suppressedWhenInserted).to.be.true;
     expect(wrapper.classList.contains('floating-button--hero-suppressed')).to.be.true;
     expect(wrapper.getAttribute('aria-hidden')).to.equal('true');
-  });
+  }));
 
   it('Floating Button has the right elements and if mobile, .section should be removed', async () => {
     document.body.innerHTML = await readFile({ path: './mocks/body.html' });

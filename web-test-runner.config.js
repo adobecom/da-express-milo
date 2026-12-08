@@ -16,9 +16,9 @@ function customReporter() {
   };
 }
 
-// Headless Chrome only renders the tab in front, and test files run side by side
-// in separate tabs. A test that needs real rendering (IntersectionObserver,
-// scrolling) calls executeServerCommand('bring-to-front') first.
+// Headless Chrome only renders the tab in front. Rendering-dependent tests call
+// executeServerCommand('bring-to-front'); serial scheduling keeps another file
+// from stealing focus while their rendering or image decoding is pending.
 function bringToFront() {
   return {
     name: 'bring-to-front',
@@ -32,6 +32,7 @@ function bringToFront() {
 
 export default {
   nodeResolve: true,
+  concurrency: 1,
   plugins: [bringToFront()],
   coverageConfig: {
     exclude: [
@@ -49,6 +50,10 @@ export default {
     <html>
       <head>
         <script type='module'>
+          // This must precede the test framework: importing scripts.js starts loadPage() at module
+          // scope, and individual test hooks are too late to prevent the production bootstrap.
+          window.isTestEnv = true;
+
           const oldFetch = window.fetch;
           window.fetch = async (resource, options) => {
             if (!resource.startsWith('/') && !resource.startsWith('http://localhost')) {

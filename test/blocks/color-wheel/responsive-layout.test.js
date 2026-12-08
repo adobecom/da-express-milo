@@ -1,12 +1,12 @@
 /* eslint-env mocha */
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
-import { setViewport } from '@web/test-runner-commands';
+import { executeServerCommand, sendKeys, setViewport } from '@web/test-runner-commands';
 import { setLibs } from '../../../express/code/scripts/utils.js';
 import { createActionMenuComponent } from '../../../express/code/scripts/color-shared/components/createActionMenuComponent.js';
+import createImageExtractComponent from '../../../express/code/blocks/color-wheel/createImageExtractComponent.js';
 
 setLibs('/test/mocks/libs', { hostname: 'prod.example.com', search: '' });
-window.isTestEnv = true;
 const { configureResponsiveLayout } = await import('../../../express/code/blocks/color-wheel/color-wheel.js');
 
 describe('color-wheel responsive layout', () => {
@@ -17,6 +17,7 @@ describe('color-wheel responsive layout', () => {
   let exitDesktop;
   let slots;
   let notifyBreakpointChange;
+  let extract;
   const styles = [];
 
   async function resizeTo(width) {
@@ -26,6 +27,7 @@ describe('color-wheel responsive layout', () => {
 
   before(async () => {
     await Promise.all([
+      '/express/code/styles/styles.css',
       '/express/code/blocks/color-wheel/color-wheel.css',
       '/express/code/scripts/color-shared/action-menu.css',
       '/express/code/scripts/color-shared/shell/layouts/styles/color-tool-layout.css',
@@ -88,6 +90,8 @@ describe('color-wheel responsive layout', () => {
   });
 
   afterEach(async () => {
+    extract?.destroy();
+    extract = null;
     dispose?.();
     desktopMenu?.destroy();
     mobileMenu?.destroy();
@@ -150,5 +154,48 @@ describe('color-wheel responsive layout', () => {
     dispose();
     await resizeTo(500);
     expect(exitDesktop.called).to.equal(false);
+  });
+
+  it('visibly tracks keyboard-active moods without committing until Enter', async () => {
+    await executeServerCommand('bring-to-front');
+    const controller = {
+      metadata: { mood: 'colorful' },
+      getState: () => ({ swatches: [{ hex: '#808080' }], baseColorIndex: 0 }),
+      subscribe: () => () => {},
+      replaceSwatchesFromHexes() {},
+      setMetadata: sinon.spy(),
+    };
+    extract = createImageExtractComponent({ controller });
+    extract.element.classList.add('has-image');
+    slots.canvas.append(extract.element);
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (extract.element.querySelector('.color-extract-mood-trigger')) break;
+      await new Promise((resolve) => { setTimeout(resolve, 10); });
+    }
+    const trigger = extract.element.querySelector('.color-extract-mood-trigger');
+    expect(trigger.getBoundingClientRect().width).to.be.greaterThan(0);
+    trigger.focus();
+    await sendKeys({ press: 'ArrowDown' });
+    await sendKeys({ press: 'ArrowDown' });
+    const active = extract.element.querySelector('.color-dropdown-option.is-active');
+    const selected = extract.element.querySelector('[aria-selected="true"]');
+    expect(document.activeElement).to.equal(trigger);
+    expect(trigger.getAttribute('aria-activedescendant')).to.equal(active.id);
+    expect(active.dataset.value).to.equal('bright');
+    expect(selected.dataset.value).to.equal('colorful');
+    expect(getComputedStyle(active).outlineStyle).to.equal('solid');
+    expect(getComputedStyle(active).outlineWidth).to.equal('2px');
+    expect(getComputedStyle(active).outlineColor).not.to.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(selected).outlineStyle).to.equal('none');
+    expect(controller.setMetadata.called).to.equal(false);
+    await sendKeys({ press: 'Escape' });
+    expect(selected.getAttribute('aria-selected')).to.equal('true');
+    expect(controller.setMetadata.called).to.equal(false);
+    await sendKeys({ press: 'ArrowDown' });
+    await sendKeys({ press: 'ArrowDown' });
+    await sendKeys({ press: 'Enter' });
+    expect(controller.setMetadata.calledOnceWith({ mood: 'bright' })).to.equal(true);
+    expect(active.getAttribute('aria-selected')).to.equal('true');
+    expect(trigger.getAttribute('aria-expanded')).to.equal('false');
   });
 });
