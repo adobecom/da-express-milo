@@ -371,7 +371,12 @@ function reserveGnavSpace() {
 // Tier 1e: paint an opted-in hero block from authored content before Milo's section
 // pipeline runs. Milo's loadBlock later reuses the same module + stylesheet and calls
 // init(), which skips the already-rendered markup and only runs the async enhancements.
-const FAST_HERO_BLOCKS = new Set(['grid-marquee']);
+// Each entry maps the block name to the module path (relative to blocks/) holding its
+// renderCritical, plus an optional variant class that must be present to qualify.
+const FAST_HERO_BLOCKS = {
+  'grid-marquee': { path: 'grid-marquee/grid-marquee' },
+  'ax-columns': { variant: 'marquee', path: 'ax-columns/marquee/ax-columns-marquee' },
+};
 (function renderFastHero() {
   if (window.isTestEnv) return;
   const heroFast = getMetadata('hero-fast')?.trim().toLowerCase();
@@ -384,14 +389,16 @@ const FAST_HERO_BLOCKS = new Set(['grid-marquee']);
   const section = document.querySelector('body > main > div:first-child');
   const hero = section?.querySelector(':scope > div[class]');
   const name = hero?.classList[0];
-  if (!FAST_HERO_BLOCKS.has(name)) return;
+  const fastHero = FAST_HERO_BLOCKS[name];
+  if (!fastHero || (fastHero.variant && !hero.classList.contains(fastHero.variant))) return;
   // Revealing the section early is only safe when nothing else in it is still undecorated.
   const others = [...section.children].filter((el) => el !== hero && !el.matches('.section-metadata'));
   if (others.length) return;
 
   // Same absolute URLs Milo's loadBlock uses (config.codeRoot is origin-prefixed), so its
   // loadStyle dedupes the stylesheet and its import() hits the same module instance.
-  const base = `${window.location.origin}/express/code/blocks/${name}/${name}`;
+  // For ax-columns, Milo loads the import-free ax-columns.js, which dispatches to this module.
+  const base = `${window.location.origin}/express/code/blocks/${fastHero.path}`;
   const cssLoaded = new Promise((resolve) => {
     const link = document.createElement('link');
     link.setAttribute('rel', 'stylesheet');

@@ -404,14 +404,8 @@ export async function fixIcons(el = document) {
   });
 }
 
-// This was only added for the blocks premigration.
-// For new blocks they should only use the decorateButtons method from milo.
-export async function decorateButtonsDeprecated(el, size) {
-  const { decorateButtons } = await import(`${getLibs()}/utils/decorate.js`);
-  // eslint-disable-next-line max-len
-  // DO NOT add any more exceptions here. Authors must learn to author buttons the new milo way, even with old blocks
-  if (!el.closest('.ax-columns') && !el.closest('.banner') && !el.closest('.fullscreen-marquee') && !el.closest('.link-list')) decorateButtons(el, size);
-  // DO NOT add any more exceptions above. We should be removing the exceptions and not adding more.
+// Synchronous part of decorateButtonsDeprecated (no Milo import), usable on the critical path.
+export function decorateButtonLinksDeprecated(el) {
   el.querySelectorAll(':scope a:not(.con-button, .social-link)').forEach(($a) => {
     // Mirrors decorateButtons' own #_button-<name> handling (milo's utils/decorate.js)
     // since this deprecated path never calls it for these blocks.
@@ -479,6 +473,17 @@ export async function decorateButtonsDeprecated(el, size) {
       window.lana?.log(`Ignoring button due to error: ${error?.message || error?.detail || error}`, { tags: 'utils', severity: 'error' });
     }
   });
+}
+
+// This was only added for the blocks premigration.
+// For new blocks they should only use the decorateButtons method from milo.
+export async function decorateButtonsDeprecated(el, size) {
+  const { decorateButtons } = await import(`${getLibs()}/utils/decorate.js`);
+  // eslint-disable-next-line max-len
+  // DO NOT add any more exceptions here. Authors must learn to author buttons the new milo way, even with old blocks
+  if (!el.closest('.ax-columns') && !el.closest('.banner') && !el.closest('.fullscreen-marquee') && !el.closest('.link-list')) decorateButtons(el, size);
+  // DO NOT add any more exceptions above. We should be removing the exceptions and not adding more.
+  decorateButtonLinksDeprecated(el);
 }
 
 export function addTempWrapperDeprecated($block, blockName) {
