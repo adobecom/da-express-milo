@@ -1215,6 +1215,12 @@ async function decorateNewTemplates(block, props, options = { reDrawMasonry: fal
   }
 }
 
+export function syncViewToggleState(toggleButtons) {
+  toggleButtons.forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.classList.contains('active')));
+  });
+}
+
 async function redrawTemplates(block, toolBar, props) {
   const heading = toolBar.querySelector('h2');
   const lang = getConfig().locale.ietf;
@@ -1233,6 +1239,7 @@ async function redrawTemplates(block, toolBar, props) {
       viewButtons.forEach((button) => {
         button.classList.remove('active');
       });
+      syncViewToggleState(viewButtons);
       ['sm-view', 'md-view', 'lg-view'].forEach((className) => {
         block.classList.remove(className);
       });
@@ -1371,7 +1378,33 @@ function getPlaceholderWidth(block) {
   return width;
 }
 
-function toggleMasonryView(block, button, toggleButtons, props) {
+export async function buildViewsWrapper() {
+  const [smLabel, mdLabel, lgLabel] = await Promise.all([
+    replaceKey('view-toggle-small-grid', getConfig()),
+    replaceKey('view-toggle-medium-grid', getConfig()),
+    replaceKey('view-toggle-large-grid', getConfig()),
+  ]);
+  const views = [
+    ['small-view', 'sm', 'small_grid', smLabel],
+    ['medium-view', 'md', 'medium_grid', mdLabel],
+    ['large-view', 'lg', 'large_grid', lgLabel],
+  ];
+  const viewsWrapper = createTag('div', { class: 'views' });
+  views.forEach(([cls, view, icon, label]) => {
+    const button = createTag('button', {
+      type: 'button',
+      class: `view-toggle-button ${cls}`,
+      'data-view': view,
+      'aria-label': label,
+      'aria-pressed': 'false',
+    });
+    button.append(getIconElementDeprecated(icon));
+    viewsWrapper.append(button);
+  });
+  return viewsWrapper;
+}
+
+export function toggleMasonryView(block, button, toggleButtons, props) {
   const templatesToView = block.querySelectorAll('.template:not(.placeholder)');
   const blockWrapper = block.closest('.template-list-wrapper');
   if (!button.classList.contains('active') && templatesToView.length > 0) {
@@ -1402,6 +1435,8 @@ function toggleMasonryView(block, button, toggleButtons, props) {
     props.masonry?.draw();
   }
 
+  syncViewToggleState(toggleButtons);
+
   const placeholder = block.querySelector('.template.placeholder');
   const ratios = props.placeholderFormat;
   const width = getPlaceholderWidth(block);
@@ -1415,7 +1450,7 @@ function toggleMasonryView(block, button, toggleButtons, props) {
   }
 }
 
-function initViewToggle(block, toolBar, props) {
+export function initViewToggle(block, toolBar, props) {
   const toggleButtons = toolBar.querySelectorAll('.view-toggle-button ');
   const authoredViewIndex = ['sm', 'md', 'lg'].findIndex((size) => getMetadata('initial-template-view')?.toLowerCase().trim() === size);
   const initViewIndex = authoredViewIndex === -1 ? 0 : authoredViewIndex;
@@ -1457,14 +1492,7 @@ async function decorateToolbar(block, section, props) {
     const toolBarFirstWrapper = toolBar.querySelector('.wrapper-content-search');
     const functionsWrapper = toolBar.querySelector('.wrapper-functions');
 
-    const viewsWrapper = createTag('div', { class: 'views' });
-
-    const smView = createTag('a', { class: 'view-toggle-button small-view', 'data-view': 'sm' });
-    smView.append(getIconElementDeprecated('small_grid'));
-    const mdView = createTag('a', { class: 'view-toggle-button medium-view', 'data-view': 'md' });
-    mdView.append(getIconElementDeprecated('medium_grid'));
-    const lgView = createTag('a', { class: 'view-toggle-button large-view', 'data-view': 'lg' });
-    lgView.append(getIconElementDeprecated('large_grid'));
+    const viewsWrapper = await buildViewsWrapper();
 
     const functionsObj = await makeTemplateFunctions();
     const functions = await decorateFunctionsContainer(
@@ -1474,7 +1502,6 @@ async function decorateToolbar(block, section, props) {
       props,
     );
 
-    viewsWrapper.append(smView, mdView, lgView);
     functionsWrapper.append(viewsWrapper, functions.desktop);
 
     toolBar.append(toolBarFirstWrapper, functionsWrapper, functions.mobile);
@@ -1983,11 +2010,15 @@ function constructProps() {
   };
 }
 
-export default async function decorate(block) {
+export async function initTemplateListLibs() {
   await Promise.all([import(`${getLibs()}/utils/utils.js`), import(`${getLibs()}/features/placeholders.js`)]).then(([utils, placeholders]) => {
     ({ createTag, getConfig, getMetadata } = utils);
     ({ replaceKey } = placeholders);
   });
+}
+
+export default async function decorate(block) {
+  await initTemplateListLibs();
   const newBlock = block.cloneNode(true);
   block.parentNode.insertBefore(newBlock, block);
   block.remove();
