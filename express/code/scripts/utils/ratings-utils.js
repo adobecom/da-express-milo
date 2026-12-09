@@ -588,7 +588,8 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
       manageRatingTimer({
         start: true,
         container: commentBox,
-        target: stars[Math.round(parseFloat(input.value)) - 1],
+        // the shared slider renders a single .stars element, so ratings above it reuse the last one
+        target: stars[Math.round(parseFloat(input.value)) - 1] ?? stars[stars.length - 1],
         onComplete: () => submit.click(),
       });
     } else {
@@ -628,6 +629,10 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
       tooltipText,
       ratingConfig: ratings[index - 1],
     });
+
+    const valueText = tooltipText.textContent;
+    if (valueText) input.setAttribute('aria-valuetext', valueText);
+    else input.removeAttribute('aria-valuetext');
 
     const placeholders = await import(`${getLibs()}/features/placeholders.js`);
     textareaLabel.textContent = await placeholders.replaceKey(
@@ -673,13 +678,9 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
     }
   };
 
+  // The native range step has already moved the value by one on keydown.
   input.addEventListener('keyup', (e) => {
-    if (e.code === 'ArrowLeft' || e.code === 'ArrowDown') {
-      input.value -= 1;
-      updateSliderValue();
-      scrollToScrollAnchor();
-    } else if (e.code === 'ArrowRight' || e.code === 'ArrowUp') {
-      input.value += 1;
+    if (['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'].includes(e.code)) {
       updateSliderValue();
       scrollToScrollAnchor();
     }
@@ -744,8 +745,22 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
       input.value = localStorageRating;
       commentBox.classList.add('comment--appear');
       updateSliderValue();
+      return;
     }
   }
+
+  // Presentation-only: expose the localized rating text without rating or storing anything
+  (async () => {
+    const index = Math.round(parseFloat(input.value));
+    const placeholders = await import(`${getLibs()}/features/placeholders.js`);
+    const config = ratings[index - 1];
+    if (!config) return;
+    const ratingText = await placeholders.replaceKey(config.ratingKey, getConfig());
+    const labelText = await placeholders.replaceKey(config.textKey, getConfig());
+    if (!input.hasAttribute('aria-valuetext')) {
+      input.setAttribute('aria-valuetext', `${ratingText} - ${labelText}`);
+    }
+  })();
 }
 
 /**

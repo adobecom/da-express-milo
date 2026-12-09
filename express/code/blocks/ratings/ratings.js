@@ -140,6 +140,12 @@ export default async function decorate(block) {
       }
       commentBox.classList.add('comment--appear');
     };
+    // Exposes the localized rating text to assistive technology.
+    const syncAccessibleValue = (index) => {
+      const text = ratings[index - 1]?.text;
+      if (typeof text === 'string' && text) input.setAttribute('aria-valuetext', text);
+      else input.removeAttribute('aria-valuetext');
+    };
     // Updates the value of the slider and tooltip.
     const updateSliderValue = (snap = true) => {
       timerAnimation.remove();
@@ -152,6 +158,7 @@ export default async function decorate(block) {
         updateCommentBoxAndTimer();
       }
       tooltipText.textContent = ratings[index - 1].text;
+      syncAccessibleValue(index);
       tooltipImg.innerHTML = '';
       tooltipImg.appendChild(ratings[index - 1].img);
       textareaLabel.textContent = ratings[index - 1].textareaLabel;
@@ -185,19 +192,23 @@ export default async function decorate(block) {
         scrollAnchor.scrollIntoViewIfNeeded(false);
       }
     };
-    input.addEventListener('keyup', (e) => {
+    input.addEventListener('keydown', (e) => {
       const isRTL = getComputedStyle(block).direction === 'rtl';
+      let delta;
       if (e.code === 'ArrowLeft') {
-        input.value = isRTL ? Number(input.value) + 1 : input.value - 1;
+        delta = isRTL ? 1 : -1;
       } else if (e.code === 'ArrowDown') {
-        input.value -= 1;
+        delta = -1;
       } else if (e.code === 'ArrowRight') {
-        input.value = isRTL ? Number(input.value) - 1 : input.value + 1;
+        delta = isRTL ? -1 : 1;
       } else if (e.code === 'ArrowUp') {
-        input.value += 1;
+        delta = 1;
       } else {
         return;
       }
+      // Suppress the native range step so the value only moves once.
+      e.preventDefault();
+      input.value = Math.min(5, Math.max(1, Math.round(Number(input.value)) + delta));
       updateSliderValue();
       scrollToScrollAnchor();
     });
@@ -259,6 +270,7 @@ export default async function decorate(block) {
       }
     }
     syncSubmitDisabledState();
+    syncAccessibleValue(Math.round(parseFloat(input.value)));
   }
 
   // Decorates the rating Form and Slider HTML.

@@ -302,13 +302,13 @@ describe('Ratings Block - slider interactions', () => {
     expect(sliderFill.style.width).to.not.equal('');
   });
 
-  it('scrollToScrollAnchor: ArrowLeft keyup decrements slider value (first-time path)', async () => {
+  it('scrollToScrollAnchor: ArrowLeft keydown decrements slider value (first-time path)', async () => {
     await decorate(block);
     await waitForSlider(block);
 
     const input = block.querySelector('input[type=range]');
     input.value = '3';
-    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowLeft' }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' }));
 
     expect(parseFloat(input.value)).to.equal(2);
     expect(block.classList.contains('two-stars')).to.be.true;
@@ -320,25 +320,46 @@ describe('Ratings Block - slider interactions', () => {
 
     const input = block.querySelector('input[type=range]');
     input.value = '5';
-    // First keyup — firstTimeInteract=true
-    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowLeft' }));
+    // First keydown — firstTimeInteract=true
+    input.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' }));
     expect(parseFloat(input.value)).to.equal(4);
-    // Second keyup — firstTimeInteract=false (direct scroll path)
-    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowLeft' }));
+    // Second keydown — firstTimeInteract=false (direct scroll path)
+    input.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' }));
     expect(parseFloat(input.value)).to.equal(3);
   });
 
-  it('scrollToScrollAnchor: ArrowRight keyup triggers updateSliderValue (value clamped to max)', async () => {
+  it('ArrowRight keydown moves exactly one step and prevents the native step', async () => {
     await decorate(block);
     await waitForSlider(block);
 
     const input = block.querySelector('input[type=range]');
     input.value = '3';
-    // += 1 concatenates ('3' + 1 = '31'), range input clamps to max=5
-    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight' }));
+    const event = new KeyboardEvent('keydown', { code: 'ArrowRight', cancelable: true });
+    input.dispatchEvent(event);
 
-    expect(parseFloat(input.value)).to.equal(5);
-    expect(block.classList.contains('five-stars')).to.be.true;
+    expect(event.defaultPrevented).to.be.true;
+    expect(parseFloat(input.value)).to.equal(4);
+    expect(block.classList.contains('four-stars')).to.be.true;
+    expect(input.getAttribute('aria-valuetext')).to.equal(
+      block.querySelector('.tooltip--text').textContent,
+    );
+    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight' }));
+    expect(parseFloat(input.value)).to.equal(4);
+  });
+
+  it('keeps value, star class and aria-valuetext in agreement for 1 to 5', async () => {
+    await decorate(block);
+    await waitForSlider(block);
+
+    const input = block.querySelector('input[type=range]');
+    const tooltipText = block.querySelector('.tooltip--text');
+    [1, 2, 3, 4, 5].forEach((n) => {
+      input.value = String(n);
+      input.dispatchEvent(new Event('change'));
+      expect(input.value).to.equal(String(n));
+      expect(input.getAttribute('aria-valuetext')).to.equal(tooltipText.textContent);
+      expect(input.getAttribute('aria-valuetext')).to.not.equal('undefined');
+    });
   });
 
   it('mousedown removes transition from tooltip and slider fill', async () => {
@@ -418,9 +439,9 @@ describe('Ratings Block - slider interactions', () => {
     expect(sliderFill.style.width).to.equal('170px');
 
     input.value = '3';
-    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowLeft' }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' }));
     expect(input.value).to.equal('4');
-    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight' }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight' }));
     expect(input.value).to.equal('3');
   });
 
