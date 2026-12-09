@@ -613,7 +613,9 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
   };
 
   // Updates the value of the slider and tooltip
+  let userChanged = false;
   const updateSliderValue = async (snap = true) => {
+    userChanged = true;
     countdown(false);
     let val = parseFloat(input.value) ?? 0;
     const index = Math.round(val);
@@ -749,17 +751,26 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
     }
   }
 
-  // Presentation-only: expose the localized rating text without rating or storing anything
+  // Presentation-only: sync value, tooltip, announcement and stars without rating or storing
   (async () => {
-    const index = Math.round(parseFloat(input.value));
-    const placeholders = await import(`${getLibs()}/features/placeholders.js`);
+    const index = Math.min(5, Math.max(1, Math.round(parseFloat(input.value)) || 5));
+    input.value = index;
     const config = ratings[index - 1];
     if (!config) return;
-    const ratingText = await placeholders.replaceKey(config.ratingKey, getConfig());
-    const labelText = await placeholders.replaceKey(config.textKey, getConfig());
-    if (!input.hasAttribute('aria-valuetext')) {
-      input.setAttribute('aria-valuetext', `${ratingText} - ${labelText}`);
+    await updateTooltip({
+      tooltip,
+      tooltipImg,
+      tooltipText,
+      ratingConfig: config,
+    });
+    if (userChanged) return;
+    const valueText = tooltipText.textContent;
+    if (valueText && !valueText.includes('undefined')) {
+      input.setAttribute('aria-valuetext', valueText);
     }
+    ratings.forEach((obj) => block.classList.remove(obj.class));
+    block.classList.add(config.class);
+    updateSliderStyle(block, input.value);
   })();
 }
 
@@ -779,7 +790,7 @@ export async function createRatingSlider(title, headingTag = 'h3') {
   const sliderContainer = createTag('div', { class: 'ratings-slider' });
   const slider = createTag('div', { class: 'slider' });
   const stars = createTag('div', { class: 'stars' });
-  const input = createTag('input', { type: 'range', min: '1', max: '5', value: '1' });
+  const input = createTag('input', { type: 'range', min: '1', max: '5', value: '5' });
   const sliderFill = createTag('div', { class: 'slider-fill' });
   const tooltip = createTag('div', { class: 'tooltip' });
   const tooltipText = createTag('div', { class: 'tooltip--text' });

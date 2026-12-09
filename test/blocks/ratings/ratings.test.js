@@ -476,6 +476,62 @@ describe('Ratings Block - slider interactions', () => {
     expect(commentBox.classList.contains('comment--appear')).to.be.true;
   });
 
+  const waitForValueText = async (input, timeout = 8000) => {
+    const start = Date.now();
+    while (!input.getAttribute('aria-valuetext')) {
+      if (Date.now() - start > timeout) return false;
+      await new Promise((r) => { setTimeout(r, 100); });
+    }
+    return true;
+  };
+
+  it('starts untouched at 5 with matching stars, tooltip and announcement', async () => {
+    const setItemSpy = sinon.spy(Storage.prototype, 'setItem');
+    await decorate(block);
+    await waitForSlider(block);
+    const input = block.querySelector('input[type=range]');
+    await waitForValueText(input);
+    const { replaceKey } = await import(`${getLibs()}/features/placeholders.js`);
+    const { getConfig } = await import(`${getLibs()}/utils/utils.js`);
+    const expectedText = await replaceKey('five-star-rating', getConfig());
+
+    const tooltipText = block.querySelector('.tooltip--text').textContent;
+    const valueText = input.getAttribute('aria-valuetext');
+    expect(input.value).to.equal('5');
+    expect(input.value).to.not.equal('4.5');
+    expect(block.classList.contains('five-stars')).to.be.true;
+    expect(block.classList.contains('rated')).to.be.false;
+    expect(block.classList.contains('submitted')).to.be.false;
+    const feedbackWrites = setItemSpy.getCalls()
+      .filter((c) => String(c.args[0]).startsWith('ccxActionRatingsFeedback'));
+    expect(feedbackWrites).to.have.length(0);
+    expect(window.ratingSubmitCountdown).to.not.be.ok;
+    expect(block.querySelector('.timer')).to.not.exist;
+    expect(tooltipText).to.not.be.empty;
+    expect(tooltipText).to.equal(valueText);
+    expect(tooltipText).to.equal(expectedText);
+    expect(tooltipText).to.not.include('undefined');
+    expect(valueText).to.not.include('undefined');
+  });
+
+  it('keeps a restored rating of 4 with its own presentation', async () => {
+    localStorage.setItem('ccxActionRatingsFeedbacknalaTestRatings', '4,previous feedback');
+    await decorate(block);
+    await waitForSlider(block);
+    const input = block.querySelector('input[type=range]');
+    await waitForValueText(input);
+    const { replaceKey } = await import(`${getLibs()}/features/placeholders.js`);
+    const { getConfig } = await import(`${getLibs()}/utils/utils.js`);
+    const expectedText = await replaceKey('four-star-rating', getConfig());
+
+    const tooltipText = block.querySelector('.tooltip--text').textContent;
+    expect(input.value).to.equal('4');
+    expect(block.classList.contains('four-stars')).to.be.true;
+    expect(block.classList.contains('five-stars')).to.be.false;
+    expect(tooltipText).to.equal(input.getAttribute('aria-valuetext'));
+    expect(tooltipText).to.equal(expectedText);
+  });
+
   it('decorateCannotRateBlock: shows submitted state when user has already rated', async () => {
     localStorage.setItem('ccxActionRatings', 'nala-test-ratings');
     await decorate(block);

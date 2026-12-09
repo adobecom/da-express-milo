@@ -255,6 +255,19 @@ export default async function decorate(block) {
       syncSubmitDisabledState();
     });
     textarea.addEventListener('input', syncSubmitDisabledState);
+    // Presentation-only sync of an untouched slider: no storage, timer or rated state.
+    const syncInitialPresentation = () => {
+      const index = Math.min(5, Math.max(1, Math.round(parseFloat(input.value)) || 5));
+      input.value = index;
+      const { text, img, class: ratingClass } = ratings[index - 1];
+      if (typeof text === 'string' && text) tooltipText.textContent = text;
+      syncAccessibleValue(index);
+      if (img) tooltipImg.replaceChildren(img);
+      ratings.forEach((obj) => block.classList.remove(obj.class));
+      block.classList.add(ratingClass);
+      updateSliderStyle(input.value);
+    };
+    let restored = false;
     const ccxActionRatingsFeedback = localStorage.getItem(
       `ccxActionRatingsFeedback${sheetCamelCase}`,
     );
@@ -263,6 +276,7 @@ export default async function decorate(block) {
       const localStorageRating = match[1];
       const localStoragetext = match[2];
       if (localStoragetext && localStoragetext !== '') {
+        restored = true;
         textarea.value = localStoragetext;
         input.value = localStorageRating;
         commentBox.classList.add('comment--appear');
@@ -270,7 +284,7 @@ export default async function decorate(block) {
       }
     }
     syncSubmitDisabledState();
-    syncAccessibleValue(Math.round(parseFloat(input.value)));
+    if (!restored) syncInitialPresentation();
   }
 
   // Decorates the rating Form and Slider HTML.
@@ -299,7 +313,7 @@ export default async function decorate(block) {
       min: '1',
       max: '5',
       step: '0.001',
-      value: '4.5',
+      value: '5',
       'aria-labelledby': toClassName(title),
     });
     slider.appendChild(input);

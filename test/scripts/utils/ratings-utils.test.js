@@ -232,9 +232,14 @@ describe('Ratings Utils', () => {
     it('sets aria-valuetext initially without rating or storing', async () => {
       sliderFunctionality(block, { sheetCamelCase: 'test', ratings: RATINGS_CONFIG });
       await wait();
-      expect(input.getAttribute('aria-valuetext')).to.equal(expected(1));
+      expect(input.getAttribute('aria-valuetext')).to.equal(expected(5));
+      expect(input.value).to.equal('5');
+      expect(block.querySelector('.tooltip--text').textContent).to.equal(expected(5));
+      expect(block.classList.contains('five-stars')).to.be.true;
       expect(block.classList.contains('rated')).to.be.false;
       expect(localStorage.getItem('ccxActionRatingsFeedbacktest')).to.be.null;
+      expect(window.ratingSubmitCountdown).to.not.be.ok;
+      expect(block.querySelector('.timer')).to.not.exist;
     });
 
     it('restores value and aria-valuetext from storage', async () => {
@@ -243,6 +248,22 @@ describe('Ratings Utils', () => {
       await wait();
       expect(input.value).to.equal('4');
       expect(input.getAttribute('aria-valuetext')).to.equal(expected(4));
+      expect(block.querySelector('.tooltip--text').textContent).to.equal(expected(4));
+      expect(block.classList.contains('four-stars')).to.be.true;
+      expect(block.classList.contains('five-stars')).to.be.false;
+      await wait(100);
+      expect(input.value).to.not.equal('5');
+    });
+
+    it('does not overwrite a change made right after setup', async () => {
+      sliderFunctionality(block, { sheetCamelCase: 'test', ratings: RATINGS_CONFIG });
+      input.value = '2';
+      input.dispatchEvent(new Event('change'));
+      await wait(100);
+      expect(input.value).to.equal('2');
+      expect(input.getAttribute('aria-valuetext')).to.equal(expected(2));
+      expect(block.classList.contains('two-stars')).to.be.true;
+      expect(block.classList.contains('five-stars')).to.be.false;
     });
 
     it('syncs value, class and aria-valuetext for 1 to 5 on change and star click', async () => {
