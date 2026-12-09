@@ -451,6 +451,8 @@ export function updateSliderStyle(block, value) {
  * @param {Object} options.ratingConfig - Rating configuration
  * @param {HTMLElement} options.target - Target element for positioning
  * @param {HTMLElement} options.container - Container element for positioning
+ * @param {Function} [options.isStale] - Checked after the lookups resolve; when it returns
+ * true the tooltip is left untouched
  * @returns {Promise<void>}
  */
 async function updateTooltip({
@@ -460,10 +462,12 @@ async function updateTooltip({
   ratingConfig,
   target,
   container,
+  isStale,
 }) {
   const placeholders = await import(`${getLibs()}/features/placeholders.js`);
   const ratingText = await placeholders.replaceKey(ratingConfig.ratingKey, getConfig());
   const labelText = await placeholders.replaceKey(ratingConfig.textKey, getConfig());
+  if (isStale?.()) return;
   // Clear and reinitialize the tooltip image
   tooltipImg.innerHTML = '';
   const iconElement = getIconElementDeprecated(ratingConfig.img);
@@ -762,6 +766,7 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
       tooltipImg,
       tooltipText,
       ratingConfig: config,
+      isStale: () => userChanged,
     });
     if (userChanged) return;
     const valueText = tooltipText.textContent;

@@ -266,6 +266,68 @@ describe('Ratings Utils', () => {
       expect(block.classList.contains('five-stars')).to.be.false;
     });
 
+    it('keeps a 2-star change when the initial five-star lookup resolves late', async () => {
+      let release;
+      const pending = new Promise((resolve) => { release = resolve; });
+      let requested = false;
+      window.placeholders = { ...labels };
+      Object.defineProperty(window.placeholders, 'five-star-rating', {
+        get() {
+          requested = true;
+          return pending;
+        },
+        enumerable: true,
+        configurable: true,
+      });
+      const until = async (predicate, timeout = 2000) => {
+        const start = Date.now();
+        while (!predicate()) {
+          if (Date.now() - start > timeout) throw new Error('until: timed out');
+          // eslint-disable-next-line no-await-in-loop
+          await wait(10);
+        }
+      };
+
+      sliderFunctionality(block, { sheetCamelCase: 'test', ratings: RATINGS_CONFIG });
+      await until(() => requested);
+
+      const tooltip = block.querySelector('.tooltip');
+      const tooltipText = block.querySelector('.tooltip--text');
+      const tooltipImg = block.querySelector('.tooltip--image');
+      let sawFiveStar = false;
+      const observer = new MutationObserver(() => {
+        if (tooltipText.textContent.includes('rating-5')
+          || tooltipImg.outerHTML.includes('emoji-star-struck')) {
+          sawFiveStar = true;
+        }
+      });
+      observer.observe(tooltip, { subtree: true, childList: true, characterData: true });
+
+      input.value = '2';
+      input.dispatchEvent(new Event('change'));
+      await until(() => input.value === '2'
+        && input.getAttribute('aria-valuetext') === expected(2)
+        && tooltipText.textContent === expected(2)
+        && block.classList.contains('two-stars')
+        && localStorage.getItem('ccxActionRatingsFeedbacktest') === '2,');
+      const imgSnapshot = tooltipImg.outerHTML;
+      expect(imgSnapshot).to.not.include('emoji-star-struck');
+
+      release('rating-5');
+      await pending;
+      await wait();
+
+      expect(input.value).to.equal('2');
+      expect(input.getAttribute('aria-valuetext')).to.equal(expected(2));
+      expect(tooltipText.textContent).to.equal(expected(2));
+      expect(tooltipImg.outerHTML).to.equal(imgSnapshot);
+      expect(block.classList.contains('two-stars')).to.be.true;
+      expect(block.classList.contains('five-stars')).to.be.false;
+      expect(localStorage.getItem('ccxActionRatingsFeedbacktest')).to.equal('2,');
+      expect(sawFiveStar).to.be.false;
+      observer.disconnect();
+    });
+
     it('syncs value, class and aria-valuetext for 1 to 5 on change and star click', async () => {
       sliderFunctionality(block, { sheetCamelCase: 'test', ratings: RATINGS_CONFIG });
       for (let n = 1; n <= 5; n += 1) {
