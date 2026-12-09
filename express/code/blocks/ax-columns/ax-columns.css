@@ -1306,6 +1306,28 @@ main .ax-columns.highlight.dark .columns-video:last-of-type {
     min-height: 356px;
   }
 
+  main:has(.section.ax-max-entitled) .ax-columns.highlight.dark.width-2-columns>.columns-video {
+    min-height: 0;
+    padding: 0;
+  }
+
+  main:has(.section.ax-max-entitled) .ax-columns.highlight.dark.width-2-columns>.columns-video .column-picture {
+    position: relative;
+    padding: 0;
+  }
+
+  main:has(.section.ax-max-entitled) .ax-columns.highlight.dark.width-2-columns>.columns-video .column-picture img {
+    position: static;
+    width: 100%;
+    height: auto;
+    /* Reserve the authored thumbnail ratio while lazy images load. */
+    aspect-ratio: auto 512 / 356;
+  }
+
+  main:has(.section.ax-max-entitled) .ax-columns.highlight.dark.width-2-columns>.columns-video .column-video-overlay {
+    width: 100%;
+  }
+
   .ax-columns.marquee .columns {
     text-align: left;
   }
@@ -1523,10 +1545,6 @@ main .ax-columns.highlight.dark .columns-video:last-of-type {
 
   .ax-columns:not(.fullsize):not(.marquee) .column:not(.column-picture):not(.hero-animation-overlay):not(.text) {
     padding: var(--spacing-600);
-  }
-
-  main:has(.section.ax-max-entitled) .ax-columns.highlight.dark.width-2-columns > div {
-    padding: 0;
   }
 
   .ax-columns.fullsize .column.hero-animation-overlay {
