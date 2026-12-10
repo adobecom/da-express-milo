@@ -1,6 +1,15 @@
 import { getMetadata } from '../../scripts/utils.js';
 
-export default function decorate(el) {
+function waitForBlockStyles() {
+  const link = document.head.querySelector('link[rel="stylesheet"][href*="/blocks/wayfinder/wayfinder.css"]');
+  if (!link || link.sheet) return Promise.resolve();
+  return new Promise((resolve) => {
+    link.addEventListener('load', resolve, { once: true });
+    link.addEventListener('error', resolve, { once: true });
+  });
+}
+
+export default async function decorate(el) {
   // metadata-triggered variant: only decorate when the page opts in via the
   // 'enable-wayfinder-promo' metadata; otherwise remove the block entirely.
   if (el.classList.contains('metadata-triggered')) {
@@ -31,6 +40,8 @@ export default function decorate(el) {
   rows[1].classList.add('cta-row');
   rows[1].setAttribute('role', 'group');
   rows[1].setAttribute('aria-label', firstRowContent);
+  // adding .button before block CSS applies flashes the global (blue) button style
+  await waitForBlockStyles();
   rows[1].querySelectorAll('a').forEach((a) => {
     a.classList.add('button');
     a.setAttribute('role', 'button');
