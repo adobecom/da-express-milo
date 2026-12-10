@@ -54,7 +54,7 @@ const LOGO_INJECT_VALUES = ['on', 'yes', 'true'];
 // initializes for a verb listed here; values must match Unity's own limits.
 export const LIMITS = {
   'resume-builder': { maxFileSize: MB20, acceptedFiles: DOC_ONLY, maxNumFiles: 1, genAI: true },
-  stylize: { maxFileSize: MB100, acceptedFiles: PDF_ONLY, maxNumFiles: 1 },
+  stylize: { maxFileSize: MB100, acceptedFiles: PDF_ONLY, maxNumFiles: 1, genAI: true },
 };
 
 export const RESUME_FORK_MODAL_ID = 'resume-upload-fork';

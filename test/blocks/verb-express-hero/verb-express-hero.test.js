@@ -184,7 +184,7 @@ describe('verb-express-hero', () => {
     expect(block.querySelector('.error.hide')).to.exist;
   });
 
-  it('configures the stylize verb for a single PDF with non-GenAI legal copy', async () => {
+  it('configures the stylize verb for a single PDF with GenAI legal copy', async () => {
     Object.assign(window.mph, {
       'verb-dropzone-stylize-upload-cta': 'Upload your PDF',
       'verb-widget-stylize-file-limit': 'PDF up to 100 MB.',
@@ -196,7 +196,9 @@ describe('verb-express-hero', () => {
     const fileInput = block.querySelector('input[type="file"]');
     expect(fileInput.getAttribute('accept')).to.equal('.pdf');
     expect(fileInput.hasAttribute('multiple')).to.be.false;
-    expect(block.querySelector('.verb-dropzone-legal').textContent).to.include('Standard legal copy.');
+    const legal = block.querySelector('.verb-dropzone-legal').textContent;
+    expect(legal).to.include('Review the Terms of Use and Privacy Policy.');
+    expect(legal).not.to.include('Standard legal copy.');
   });
 });
 
