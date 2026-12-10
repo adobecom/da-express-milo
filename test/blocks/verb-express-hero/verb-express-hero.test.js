@@ -33,13 +33,14 @@ await Promise.all(styleSheets.map((href) => new Promise((resolve, reject) => {
   document.head.append(link);
 })));
 
-async function prepBlock(filePath) {
+async function prepBlock(filePath, verb) {
   const html = await readFile({ path: filePath });
   const fixture = new DOMParser().parseFromString(html, 'text/html');
   document.body.replaceChildren(
     ...[...fixture.body.childNodes].map((node) => document.importNode(node, true)),
   );
   const block = document.querySelector('.verb-express-hero');
+  if (verb) block.classList.add(verb);
   await decorate(block);
   return block;
 }
@@ -181,6 +182,21 @@ describe('verb-express-hero', () => {
   it('appends a hidden error state to the block', async () => {
     const block = await prepBlock('./mocks/default.html');
     expect(block.querySelector('.error.hide')).to.exist;
+  });
+
+  it('configures the stylize verb for a single PDF with non-GenAI legal copy', async () => {
+    Object.assign(window.mph, {
+      'verb-dropzone-stylize-upload-cta': 'Upload your PDF',
+      'verb-widget-stylize-file-limit': 'PDF up to 100 MB.',
+      'verb-dropzone-legal-2': 'Standard legal copy.',
+    });
+    const block = await prepBlock('./mocks/default.html', 'stylize');
+    expect(block.querySelector('.verb-dropzone-heading').textContent).to.equal('Upload your PDF');
+    expect(block.querySelector('.verb-dropzone-sub').textContent).to.equal('PDF up to 100 MB.');
+    const fileInput = block.querySelector('input[type="file"]');
+    expect(fileInput.getAttribute('accept')).to.equal('.pdf');
+    expect(fileInput.hasAttribute('multiple')).to.be.false;
+    expect(block.querySelector('.verb-dropzone-legal').textContent).to.include('Standard legal copy.');
   });
 });
 

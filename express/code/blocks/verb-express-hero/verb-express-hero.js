@@ -44,16 +44,17 @@ async function loadPlaceholders(prefix) {
   }
 }
 
+const MB100 = 104857600;
 const MB20 = 20971520;
+const PDF_ONLY = ['.pdf'];
 const DOC_ONLY = ['.pdf', '.doc', '.docx'];
 const LOGO_INJECT_VALUES = ['on', 'yes', 'true'];
 
-// This block only ships the resume-builder verb; kept as a LIMITS map (rather
-// than a flat constant) to match verb-dropzone's shape so the rest of this
-// file's upload/analytics engine (copied from verb-dropzone.js) needs no
-// further changes.
+// Verbs this block supports, keyed by the block's variant class. Unity only
+// initializes for a verb listed here; values must match Unity's own limits.
 export const LIMITS = {
   'resume-builder': { maxFileSize: MB20, acceptedFiles: DOC_ONLY, maxNumFiles: 1, genAI: true },
+  stylize: { maxFileSize: MB100, acceptedFiles: PDF_ONLY, maxNumFiles: 1 },
 };
 
 export const RESUME_FORK_MODAL_ID = 'resume-upload-fork';
