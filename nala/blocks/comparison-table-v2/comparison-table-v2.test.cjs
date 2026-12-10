@@ -15,8 +15,9 @@ test.describe('Comparison Table V2 Block Test Suite', () => {
       console.info(`[Test Page]: ${testUrl}`);
 
       await test.step('Navigate to comparison table block example', async () => {
-        await page.goto(testUrl);
-        await page.waitForLoadState('networkidle');
+        await page.goto(testUrl, { waitUntil: 'domcontentloaded' });
+        await expect(block.block).toHaveAttribute('data-block-status', 'loaded');
+        await expect(block.accordionContainers.first()).toBeVisible();
         await expect(page).toHaveURL(testUrl);
       });
 

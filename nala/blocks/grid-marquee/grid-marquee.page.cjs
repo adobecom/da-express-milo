@@ -1,3 +1,5 @@
+const { expect } = require('../../utils/test.cjs');
+
 class GridMarquee {
   constructor(page) {
     this.page = page;
@@ -23,9 +25,9 @@ class GridMarquee {
   }
 
   async gotoURL(url) {
-    await this.page.goto(url);
-    await this.page.waitForLoadState('domcontentloaded');
-    await this.page.waitForLoadState('networkidle');
+    await this.page.goto(url, { waitUntil: 'domcontentloaded' });
+    await expect(this.gridMarquee).toHaveAttribute('data-block-status', 'loaded');
+    await expect(this.heading).toBeVisible();
   }
 }
 
