@@ -169,7 +169,7 @@
   --cc-field-min-height: var(--cc-input-height);
   --cc-field-border-width: var(--cc-input-border-width);
   --cc-field-border-color: var(--color-gray-300);
-  --cc-field-padding-inline: 15px;
+  --cc-field-padding-inline: var(--spacing-75);
   --cc-field-gap: 7px;
   --cc-swap-container-height: 72px;
   --cc-swap-container-padding-top: 10px;
@@ -286,22 +286,13 @@
   display: flex;
   align-items: center;
   gap: var(--cc-field-gap);
-  min-height: var(--cc-field-min-height);
-  padding-inline: var(--cc-field-padding-inline);
-  background: var(--color-white);
-  border: var(--cc-field-border-width) solid var(--color-gray-300-variant);
-  border-radius: var(--cc-field-border-radius);
-  box-sizing: border-box;
-}
-
-.ax-color-input__field:focus-within {
-  border-color: var(--cc-focus-ring-color);
+  min-inline-size: 0;
 }
 
 .ax-color-input__swatch {
-  inline-size: var(--cc-color-swatch-size);
-  block-size: var(--cc-color-swatch-size);
-  border-radius: 50%;
+  inline-size: var(--cc-swatch-size);
+  block-size: var(--cc-swatch-size);
+  border-radius: var(--cc-field-border-radius);
   border: var(--cc-preview-border-width) solid var(--cc-border-subtle);
   flex-shrink: 0;
   cursor: pointer;
@@ -320,16 +311,29 @@
 
 .ax-color-input__input {
   flex: 1;
-  border: none;
-  background: transparent;
+  min-inline-size: 0;
+  block-size: var(--cc-field-min-height);
+  box-sizing: border-box;
+  border: var(--cc-field-border-width) solid var(--color-gray-300-variant);
+  border-radius: var(--cc-field-border-radius);
+  background: var(--color-white);
   font-family: var(--body-font-family);
   font-weight: var(--ax-body-weight);
   font-size: var(--ax-body-s-size);
   line-height: var(--ax-body-s-lh);
   color: var(--color-gray-800-variant);
-  padding: var(--spacing-0);
+  padding-block: var(--spacing-0);
+  padding-inline: var(--cc-field-padding-inline);
   outline: none;
   text-transform: uppercase;
+}
+
+.ax-color-input__input:focus {
+  border-color: var(--cc-focus-ring-color);
+}
+
+.ax-color-input__input[aria-invalid="true"] {
+  border-color: var(--cc-status-error);
 }
 
 .ax-color-input__input::placeholder {
@@ -991,14 +995,14 @@
   outline-offset: var(--cc-focus-ring-offset);
 }
 
-.cc-set-ratio-field-help {
+.color-contrast-checker .cc-set-ratio-field-help {
   font-family: var(--body-font-family);
   font-size: var(--ax-body-s-size);
   font-weight: var(--ax-body-weight);
   line-height: var(--ax-body-s-lh);
   color: var(--color-dark-gray);
   padding-block: var(--cc-set-ratio-label-padding-block);
-  margin: var(--spacing-0) !important; /* stylelint-disable-line declaration-no-important */
+  margin: var(--spacing-0);
 }
 
 /* Button container - aligns button with input field */
@@ -1176,7 +1180,10 @@
   font-size: var(--cc-preview-body-size);
   font-weight: var(--font-weight-medium);
   line-height: 1.25;
-  margin: 0 !important; /* stylelint-disable-line declaration-no-important */
+}
+
+.color-contrast-checker .cc-preview-body-text {
+  margin: var(--spacing-0);
 }
 
 .cc-preview-cta {
@@ -1239,6 +1246,22 @@
   padding: var(--cc-preview-text-padding-mobile);
 }
 
+
+@media (max-width: 374px) {
+  .cc-color-inputs-wrapper {
+    flex-direction: column;
+  }
+
+  .cc-color-column {
+    inline-size: 100%;
+  }
+
+  .cc-swap-button-container {
+    align-self: center;
+    block-size: auto;
+    padding-block-end: var(--spacing-0);
+  }
+}
 
 @media (max-width: 599px) {
   /* Safari iOS: tight line-height can clip Poppins ascenders/descenders.

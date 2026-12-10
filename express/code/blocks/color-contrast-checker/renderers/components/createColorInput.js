@@ -7,6 +7,7 @@ import {
   isMobileOrTabletViewport,
   isMobileViewport,
   isValidHex,
+  normalizeHex,
 } from '../../../../scripts/color-shared/utils/utilities.js';
 import { createColorEditAdapter } from '../../../../scripts/color-shared/adapters/litComponentAdapters.js';
 
@@ -79,10 +80,13 @@ export function createColorInput(config) {
 
   const field = createTag('div', { class: 'ax-color-input__field' });
 
-  const swatch = createTag('div', {
+  const swatch = createTag('button', {
+    type: 'button',
     class: 'ax-color-input__swatch',
     style: `background: ${value}`,
-    'aria-hidden': 'true',
+    'aria-label': label || ariaLabel,
+    'aria-haspopup': 'dialog',
+    'aria-expanded': 'false',
   });
 
   const input = createTag('input', {
@@ -91,9 +95,10 @@ export function createColorInput(config) {
     name: inputId,
     class: 'ax-color-input__input',
     value,
-    maxlength: '7',
-    readonly: 'readonly',
-    'aria-haspopup': 'dialog',
+    required: '',
+    pattern: '\\s*#*[0-9a-fA-F]{3,6}\\s*',
+    autocomplete: 'off',
+    spellcheck: 'false',
     ...(label ? {} : { 'aria-label': ariaLabel }),
   });
 
@@ -133,6 +138,7 @@ export function createColorInput(config) {
     lastValidHex = hex;
     input.value = hex;
     swatch.style.background = hex;
+    input.removeAttribute('aria-invalid');
     return true;
   }
 
@@ -168,8 +174,28 @@ export function createColorInput(config) {
     activeColorEditAdapter.setSelectedIndex(selectedIndex);
   }
 
+  function commitTextValue({ report = false } = {}) {
+    const raw = input.value.trim().replace(/^#+/, '');
+    const hex = normalizeHex(/^[0-9a-f]{4,5}$/i.test(raw) ? raw.padStart(6, '0') : raw);
+    if (!hex) {
+      input.setAttribute('aria-invalid', 'true');
+      if (report) input.reportValidity();
+      return;
+    }
+
+    const changed = hex !== lastValidHex.toUpperCase();
+    syncEditorHexValue(hex);
+    if (changed) {
+      onInput?.({ value: hex });
+      commitCallback?.({ value: hex });
+    }
+    editorOpenValue = lastValidHex;
+    syncActiveEditorPalette();
+  }
+
   function beginOpenRequest() {
     pendingOpen = true;
+    swatch.setAttribute('aria-expanded', 'true');
     openRequestId += 1;
     return openRequestId;
   }
@@ -204,6 +230,7 @@ export function createColorInput(config) {
     const hadOpenUI = pendingOpen || activePopover || activeEditor;
 
     clearOpenRequest();
+    swatch.setAttribute('aria-expanded', 'false');
     releaseActiveColorInput(controllerRef);
 
     if (commit) {
@@ -227,7 +254,7 @@ export function createColorInput(config) {
       activeEditor = null;
     }
     if (restoreFocus && hadOpenUI) {
-      input.focus();
+      swatch.focus();
     }
   }
 
@@ -284,11 +311,10 @@ export function createColorInput(config) {
     await loadPicker();
     if (!isCurrentOpenRequest(requestId)) return;
 
-    const fieldHeight = field.offsetHeight;
     const overlay = createTag('sp-overlay', {
       type: 'auto',
       placement: 'bottom-start',
-      offset: String(-fieldHeight),
+      offset: '6',
     });
     overlay.receivesFocus = 'false';
     overlay.appendChild(colorEdit);
@@ -344,6 +370,7 @@ export function createColorInput(config) {
     } catch (error) {
       if (isCurrentOpenRequest(requestId)) {
         pendingOpen = false;
+        swatch.setAttribute('aria-expanded', 'false');
         releaseActiveColorInput(controllerRef);
       }
       throw error;
@@ -353,11 +380,19 @@ export function createColorInput(config) {
   field.addEventListener('pointerdown', () => {
     closeActiveColorInputExcept(controllerRef);
   }, { signal, capture: true });
-  field.addEventListener('click', openColorEdit, { signal, capture: true });
+  swatch.addEventListener('click', openColorEdit, { signal });
+  input.addEventListener('focus', () => {
+    closeActiveColorInputExcept(controllerRef);
+    closeEditor({ restoreFocus: false });
+  }, { signal });
+  input.addEventListener('blur', () => commitTextValue(), { signal });
+  input.addEventListener('input', () => input.removeAttribute('aria-invalid'), { signal });
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
+    if (e.key === 'Enter') {
       e.preventDefault();
-      openColorEdit();
+      commitTextValue({ report: true });
+    } else if (e.key === 'Escape') {
+      syncEditorHexValue(lastValidHex);
     }
   }, { signal });
 
@@ -375,6 +410,7 @@ export function createColorInput(config) {
       }
       input.value = hex;
       swatch.style.background = hex;
+      input.removeAttribute('aria-invalid');
       syncActiveEditorPalette();
     },
 
