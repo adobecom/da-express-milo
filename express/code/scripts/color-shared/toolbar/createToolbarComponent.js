@@ -217,6 +217,7 @@ function buildDownloadMenu(type, getPalette, t, onDownloaded) {
 }
 
 let activeDrawer = null;
+let drawerOpening = false;
 
 async function handleSave(
   palette,
@@ -228,6 +229,9 @@ async function handleSave(
   drawerI18n,
   { autoSave = false } = {},
 ) {
+  // A drawer is only marked open once open() resolves; ignore repeat clicks
+  // until then so a second, competing drawer is never created.
+  if (drawerOpening) return;
   try {
     if (activeDrawer?.isOpen) {
       activeDrawer.close();
@@ -235,6 +239,7 @@ async function handleSave(
       return;
     }
 
+    drawerOpening = true;
     const { createDrawer } = await import('./createDrawerComponent.js');
     const drawerOpts = {
       paletteData: palette,
@@ -254,8 +259,15 @@ async function handleSave(
     };
     if (libraries?.length) drawerOpts.libraries = libraries;
     activeDrawer = await createDrawer(drawerOpts);
-    activeDrawer.open();
+    const opening = activeDrawer.open();
+    opening.catch((err) => {
+      window.lana?.log(`Save drawer open failed: ${err.message}`, {
+        tags: 'color-floating-toolbar,save',
+        severity: 'error',
+      });
+    }).finally(() => { drawerOpening = false; });
   } catch (err) {
+    drawerOpening = false;
     window.lana?.log(`Save drawer failed: ${err.message}`, {
       tags: 'color-floating-toolbar,save',
       severity: 'error',
@@ -732,6 +744,7 @@ export function createToolbar(options) {
   const effectiveShowEdit = showPalette && showEdit;
 
   let libCtxCache = null;
+  let saveInProgress = false;
   async function fetchLibCtxOnce() {
     if (!libCtxCache && getLibraryContext) {
       const ctx = await getLibraryContext();
@@ -823,17 +836,25 @@ export function createToolbar(options) {
         emit('download', { palette: currentPalette, format });
       },
       onSave: async () => {
-        const ctx = await fetchLibCtxOnce();
-        const { libraries, provider: ccLibraryProvider } = ctx;
-        await handleSave(
-          getPaletteWithName(),
-          type,
-          ccLibBtn,
-          libraries,
-          ccLibraryProvider,
-          libCtxCache,
-          drawerI18n,
-        );
+        // Libraries are fetched on first click, which can lag; ignore repeat
+        // clicks meanwhile so they don't open (or immediately toggle) a drawer.
+        if (saveInProgress) return;
+        saveInProgress = true;
+        try {
+          const ctx = await fetchLibCtxOnce();
+          const { libraries, provider: ccLibraryProvider } = ctx;
+          await handleSave(
+            getPaletteWithName(),
+            type,
+            ccLibBtn,
+            libraries,
+            ccLibraryProvider,
+            libCtxCache,
+            drawerI18n,
+          );
+        } finally {
+          saveInProgress = false;
+        }
         emit('save', { palette: getPaletteWithName() });
       },
     }, t, type, getPaletteWithName);

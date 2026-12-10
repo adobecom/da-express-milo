@@ -196,7 +196,7 @@ export async function getTrackingAppendedURL(url, options = {}) {
   experimentStatus === 'active' && setParams('expid', `${experiment.id}-${experiment.selectedVariant}`);
 
   appending.search = urlParams.toString();
-  return decodeURIComponent(appending.toString());
+  return decodeURIComponent(appendEventIntent(appending.toString()));
 }
 
 export default async function trackBranchParameters(links) {
