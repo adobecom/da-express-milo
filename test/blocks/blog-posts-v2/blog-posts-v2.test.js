@@ -14,9 +14,8 @@ const {
   resetBlogCache,
 } = imports[2];
 
-await import(`${getLibs()}/utils/utils.js`).then((mod) => {
-  mod.setConfig({ locales: { '': { ietf: 'en-US', tk: 'iwo3rvz.css' } } });
-});
+const { getConfig, setConfig } = await import(`${getLibs()}/utils/utils.js`);
+setConfig({ locales: { '': { ietf: 'en-US', tk: 'iwo3rvz.css' } } });
 
 const body = await readFile({ path: './mocks/body.html' });
 
@@ -759,6 +758,142 @@ describe('Blog Posts V2 Block', () => {
       const tags = [...tagBlock.querySelectorAll('.blog-tag')];
       expect(tags.length).to.equal(2);
       tags.forEach((tag) => expect(tag.textContent).to.equal('Design'));
+    });
+
+    describe('configured tag placeholders', () => {
+      let originalPlaceholders;
+      let placeholders;
+      let metadata;
+
+      beforeEach(() => {
+        originalPlaceholders = getConfig().placeholders;
+        placeholders = {};
+        metadata = [];
+        setConfig({ placeholders });
+      });
+
+      afterEach(() => {
+        setConfig({ placeholders: originalPlaceholders });
+        metadata.forEach((meta) => meta.remove());
+      });
+
+      function setTagMetadata(key, value) {
+        const meta = document.createElement('meta');
+        meta.name = key;
+        meta.content = value;
+        document.head.append(meta);
+        metadata.push(meta);
+      }
+
+      async function renderTag(tag, { grid = false, toggle = '' } = {}) {
+        resetBlogCache();
+        stubBlogData([postA, postB].map((post) => ({
+          ...post,
+          tags: JSON.stringify([tag]),
+        })));
+        const section = document.createElement('div');
+        section.className = `section${toggle ? ' content-toggle-active' : ''}`;
+        if (toggle) section.dataset.toggle = toggle;
+        const tagBlock = document.createElement('div');
+        tagBlock.className = `blog-posts-v2${grid ? ' grid' : ''}`;
+        const row = document.createElement('div');
+        const key = document.createElement('div');
+        key.textContent = 'tags';
+        const value = document.createElement('div');
+        value.textContent = tag;
+        row.append(key, value);
+        tagBlock.append(row);
+        section.append(tagBlock);
+        document.body.replaceChildren(section);
+        await decorate(tagBlock);
+        return tagBlock;
+      }
+
+      it('preserves authored brand casing and conjunctions without changing filtering', async () => {
+        const labels = [
+          ['LinkedIn', 'blog-tag-linkedin', 'LinkedIn'],
+          ['TikTok', 'blog-tag-tiktok', 'TikTok'],
+          ['Tips And Tricks', 'blog-tag-tips-and-tricks', 'Tips and Tricks'],
+        ];
+        for (const [tag, key, label] of labels) {
+          placeholders[key] = label;
+          const tagBlock = await renderTag(tag, { grid: tag === 'TikTok' });
+          const cards = [...tagBlock.querySelectorAll('.blog-card')];
+          expect(cards.length).to.equal(2);
+          cards.forEach((card) => {
+            expect(card.querySelector('.blog-tag').textContent).to.equal(label);
+            expect(card.dataset.tagCategory).to.be.oneOf(['Design', 'Marketing']);
+            expect(new URL(card.href).pathname).to.be.oneOf(['/blog/post-a', '/blog/post-b']);
+          });
+        }
+      });
+
+      it('supports arbitrary authored tag labels and renders them as text', async () => {
+        placeholders['blog-tag-creator-workflows'] = '<b>Creator & AI</b>';
+        const tagBlock = await renderTag(' Creator Workflows ');
+        const tags = [...tagBlock.querySelectorAll('.blog-tag')];
+        expect(tags.length).to.equal(2);
+        tags.forEach((tag) => {
+          expect(tag.textContent).to.equal('<b>Creator & AI</b>');
+          expect(tag.querySelector('b')).to.not.exist;
+        });
+      });
+
+      it('prefers page-level tag metadata over shared placeholders', async () => {
+        const labels = [
+          ['LinkedIn', 'blog-tag-linkedin', 'LinkedIn'],
+          ['TikTok', 'blog-tag-tiktok', 'TikTok'],
+          ['Tips And Tricks', 'blog-tag-tips-and-tricks', 'Tips and Tricks'],
+        ];
+        for (const [tag, key, label] of labels) {
+          placeholders[key] = 'Shared label';
+          setTagMetadata(key, ` ${label} `);
+          const tagBlock = await renderTag(tag, { grid: tag === 'TikTok' });
+          const tags = [...tagBlock.querySelectorAll('.blog-tag')];
+          expect(tags.length).to.equal(2);
+          tags.forEach((badge) => expect(badge.textContent).to.equal(label));
+        }
+      });
+
+      it('uses shared placeholders when page-level metadata is empty', async () => {
+        placeholders['blog-tag-linkedin'] = 'LinkedIn';
+        setTagMetadata('blog-tag-linkedin', '   ');
+        const tagBlock = await renderTag('LinkedIn');
+        const tags = [...tagBlock.querySelectorAll('.blog-tag')];
+        expect(tags.length).to.equal(2);
+        tags.forEach((tag) => expect(tag.textContent).to.equal('LinkedIn'));
+      });
+
+      it('renders page-level tag metadata as text rather than markup', async () => {
+        setTagMetadata('blog-tag-linkedin', '<b>LinkedIn</b>');
+        const tagBlock = await renderTag('LinkedIn');
+        const tags = [...tagBlock.querySelectorAll('.blog-tag')];
+        expect(tags.length).to.equal(2);
+        tags.forEach((tag) => {
+          expect(tag.textContent).to.equal('<b>LinkedIn</b>');
+          expect(tag.querySelector('b')).to.not.exist;
+        });
+      });
+
+      it('retains existing title casing when the placeholder is absent or unresolved', async () => {
+        const key = 'blog-tag-tips-and-tricks';
+        for (const value of [undefined, key, key.replaceAll('-', ' '), '   ']) {
+          placeholders[key] = value;
+          const tagBlock = await renderTag('tips and tricks');
+          const tags = [...tagBlock.querySelectorAll('.blog-tag')];
+          expect(tags.length).to.equal(2);
+          tags.forEach((tag) => expect(tag.textContent).to.equal('Tips And Tricks'));
+        }
+      });
+
+      it('keeps authored content-toggle labels ahead of configured tag placeholders', async () => {
+        placeholders['blog-tag-linkedin'] = 'LinkedIn';
+        setTagMetadata('blog-tag-linkedin', 'Page label');
+        const tagBlock = await renderTag('LinkedIn', { toggle: 'Selected articles' });
+        const tags = [...tagBlock.querySelectorAll('.blog-tag')];
+        expect(tags.length).to.equal(2);
+        tags.forEach((tag) => expect(tag.textContent).to.equal('Selected articles'));
+      });
     });
 
     it('omits the tag element entirely when a post has no category', async () => {
