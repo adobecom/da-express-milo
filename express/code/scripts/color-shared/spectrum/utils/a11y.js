@@ -57,7 +57,8 @@ function isWithin(child, ancestor) {
 /**
  * Recursively collect tabbable elements in DOM order, piercing shadow
  * DOM boundaries so that elements inside nested web components
- * (sp-textfield, color-channel-slider, etc.) are found.
+ * (sp-textfield, color-channel-slider, etc.) are found. Native controls
+ * with a negative tabindex are programmatically focusable, but not tabbable.
  */
 function collectTabbable(root) {
   const result = [];
@@ -65,7 +66,9 @@ function collectTabbable(root) {
   function walk(parent) {
     let child = parent.firstElementChild;
     while (child) {
-      if (child.matches?.(FOCUSABLE) && child.offsetParent !== null) {
+      if (child.matches?.(FOCUSABLE)
+        && (!child.hasAttribute('tabindex') || child.tabIndex >= 0)
+        && child.offsetParent !== null) {
         result.push(child);
       }
       if (child.shadowRoot) walk(child.shadowRoot);
