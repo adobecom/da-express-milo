@@ -1,5 +1,5 @@
 // eslint-disable-next-line import/no-unresolved
-import { getLibs, getIconElementDeprecated, getLottie, toClassName, lazyLoadLottiePlayer } from '../utils.js';
+import { getLibs, getIconElementDeprecated, toClassName, lazyLoadLottiePlayer } from '../utils.js';
 import BlockMediator from '../block-mediator.min.js';
 
 let createTag;
@@ -515,54 +515,6 @@ function updateRatingStorage({ sheetCamelCase, rating, feedback }) {
 }
 
 /**
- * Shared timer management utility for ratings
- * @param {Object} options - Timer options
- * @param {boolean} options.start - Whether to start the timer
- * @param {HTMLElement} options.container - Container element for the timer
- * @param {HTMLElement} options.target - Target element to attach timer to
- * @param {Function} options.onComplete - Callback when timer completes
- * @returns {void}
- */
-function manageRatingTimer({ start, container, target, onComplete }) {
-  // Always clear any existing timer first
-  if (window.ratingSubmitCountdown) {
-    clearInterval(window.ratingSubmitCountdown);
-    window.ratingSubmitCountdown = null;
-  }
-
-  // Remove any existing timer element
-  const existingTimer = container.querySelector('.timer');
-  if (existingTimer) {
-    existingTimer.remove();
-  }
-
-  if (start) {
-    // Create and add timer to target
-    const timerAnimation = createTag('div', { class: 'timer' });
-    timerAnimation.innerHTML = getLottie(
-      'countdown',
-      '/express/code/blocks/ratings/countdown.json',
-      false,
-      true,
-      false,
-      false,
-    );
-    target.appendChild(timerAnimation);
-
-    let counter = 10;
-    window.ratingSubmitCountdown = setInterval(() => {
-      if (counter > 0) {
-        counter -= 1;
-      } else {
-        clearInterval(window.ratingSubmitCountdown);
-        window.ratingSubmitCountdown = null;
-        onComplete();
-      }
-    }, 920);
-  }
-}
-
-/**
  * Implements the slider functionality
  * @param {HTMLElement} block - The ratings block element
  * @param {Object} options - Configuration options
@@ -582,38 +534,17 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
   const scrollAnchor = block.querySelector('.ratings-scroll-anchor');
   const commentBox = block.querySelector('.slider-comment');
 
-  // Countdown timer to auto-submit
-  const countdown = (bool) => {
-    if (bool) {
-      manageRatingTimer({
-        start: true,
-        container: commentBox,
-        target: stars[Math.round(parseFloat(input.value)) - 1],
-        onComplete: () => submit.click(),
-      });
-    } else {
-      manageRatingTimer({ start: false, container: commentBox });
-    }
-  };
-
   // Updates the comment box
   const updateCommentBoxAndTimer = () => {
     const val = parseFloat(input.value) ?? 0;
     const index = Math.round(val);
     if (val !== index) return;
-    if (ratings[index - 1].feedbackRequired || textarea.value !== '') {
-      commentBox.classList.add('submit--appear');
-      countdown(false);
-    } else {
-      commentBox.classList.remove('submit--appear');
-      countdown(true);
-    }
+    commentBox.classList.add('submit--appear');
     commentBox.classList.add('comment--appear');
   };
 
   // Updates the value of the slider and tooltip
   const updateSliderValue = async (snap = true) => {
-    countdown(false);
     let val = parseFloat(input.value) ?? 0;
     const index = Math.round(val);
     if (snap) {
@@ -720,7 +651,6 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
 
   textarea.addEventListener('focus', () => {
     commentBox.classList.add('submit--appear');
-    countdown(false);
   });
 
   // Get text from localStorage if they navigated away after typing then came back
@@ -911,24 +841,8 @@ export async function createHoverStarRating({ ratings, onRatingSelect }) {
         commentBox.classList.add('comment--appear');
       }
 
-      // Update submit button visibility
-      if (ratingConfig.feedbackRequired || textarea.value !== '') {
-        commentBox.classList.add('submit--appear');
-      } else {
-        commentBox.classList.remove('submit--appear');
-      }
-
-      // Handle timer
-      if (!ratingConfig.feedbackRequired) {
-        manageRatingTimer({
-          start: true,
-          container,
-          target: button,
-          onComplete: () => onRatingSelect(i),
-        });
-      } else {
-        manageRatingTimer({ start: false, container });
-      }
+      // Submit stays available so the user decides when to send
+      commentBox.classList.add('submit--appear');
 
       // Call the original callback with the rating
       onRatingSelect(i, textareaLabel.textContent);
@@ -947,26 +861,6 @@ export async function createHoverStarRating({ ratings, onRatingSelect }) {
     const stars = starsContainer.querySelectorAll('.hover-star');
     stars.forEach((s) => s.classList.remove('hover'));
     tooltip.style.display = 'none';
-  });
-
-  // Add event listeners for timer control
-  textarea.addEventListener('focus', () => {
-    manageRatingTimer({ start: false, container });
-  });
-
-  textarea.addEventListener('input', () => {
-    if (textarea.value !== '') {
-      manageRatingTimer({ start: false, container });
-      commentBox.classList.add('submit--appear');
-    } else {
-      const currentRating = starsContainer.querySelector('.hover-star.selected')?.dataset.rating;
-      if (currentRating) {
-        const ratingConfig = ratings[currentRating - 1];
-        if (!ratingConfig.feedbackRequired) {
-          commentBox.classList.remove('submit--appear');
-        }
-      }
-    }
   });
 
   container.appendChild(starsContainer);
