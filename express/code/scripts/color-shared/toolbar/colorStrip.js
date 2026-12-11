@@ -9,11 +9,13 @@ function createSwatchStrip(colors, type, t) {
   const count = Math.min(safeColors.length, 10);
   const swatches = safeColors.slice(0, 10).map((hex, i) => createTag('div', {
     class: 'ax-swatch',
+    role: 'img',
     style: `background-color:${hex}`,
     'aria-label': interpolate(t.swatchLabel, { index: i + 1, hex }),
   }));
   return createTag('div', {
     class: 'ax-swatch-strip',
+    role: 'group',
     'aria-label': interpolate(t.swatchStripLabel, { count, type }),
   }, swatches);
 }
@@ -32,7 +34,8 @@ function createGradientStrip(colors, angle, t) {
 /** Condensed multi-swatch/gradient strip — the "Palette summary" component
  * from Figma. Shared by the toolbar footer (createToolbarComponent.js) and
  * the mobile/tablet palette-summary bar mounted above the swatch rail
- * (createPaletteModalContent.js / createLibraryThemeModalContent.js). */
+ * (createPaletteModalContent.js / createLibraryThemeModalContent.js).
+ * Palette groups expose each swatch as a named, noninteractive image. */
 // eslint-disable-next-line import/prefer-default-export
 export function createColorStrip(colors, type, angle, t) {
   return type === 'gradient'
