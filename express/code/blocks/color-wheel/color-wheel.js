@@ -6,6 +6,7 @@ import loadColorEditPlaceholders from '../../scripts/color-shared/i18n/loadColor
 import loadColorSwatchRailPlaceholders from '../../scripts/color-shared/i18n/loadColorSwatchRailPlaceholders.js';
 import loadImageUploadPlaceholders from '../../scripts/color-shared/i18n/loadImageUploadPlaceholders.js';
 import loadColorExtractPlaceholders from '../../scripts/color-shared/i18n/loadColorExtractPlaceholders.js';
+import createLoadingScreen from './createLoadingScreen.js';
 
 // CSS deps previously loaded via @import (serial waterfall). Injecting <link>
 // elements at module evaluation starts downloads in parallel with the heavy JS
@@ -16,6 +17,7 @@ const CSS_DEPS = [
   '/express/code/scripts/color-shared/components/image-upload/image-upload.css',
   '/express/code/scripts/color-shared/components/image-extract/buildExtractOverlays.css',
   '/express/code/blocks/color-wheel/image-extract.css',
+  '/express/code/scripts/color-shared/components/createLoadingScreenComponent.css',
 ];
 CSS_DEPS.forEach((href) => {
   if (!document.querySelector(`link[href="${href}"]`)) {
@@ -1010,8 +1012,13 @@ export default async function decorate(block) {
   async function init() {
     // Save before clearing — adoptHeadline uses document.querySelector and would lose it otherwise
     const headline = document.querySelector('.color-headline.tools');
-    // Keep authored content visible until the initial dependencies are ready.
     block.className = 'color-wheel';
+    const loadingScreen = createLoadingScreen();
+    if (headline) loadingScreen.sidebar.prepend(headline);
+    block.replaceChildren(loadingScreen.element);
+    adoptHeadline(block, { slots: { sidebar: loadingScreen.sidebar } });
+    block.setAttribute('aria-busy', 'true');
+    block.dataset.shellState = 'loading';
 
     // Capture any file dropped while createImageExtractComponent's window handlers are not yet
     // ready, so it can be replayed once buildTabs resolves. Only active when block is in viewport.
@@ -1041,8 +1048,7 @@ export default async function decorate(block) {
       ]);
 
       cleanup();
-      block.replaceChildren();
-      const section = createTag('section');
+      const section = createTag('section', { hidden: '' });
       block.appendChild(section);
       const savedItemId = getResolvedItemId();
       const savedLibraryId = getResolvedLibraryId();
@@ -1394,16 +1400,21 @@ export default async function decorate(block) {
       adoptHeadline(section, layoutInstance);
       block.classList.add('ax-shell-host');
       block.dataset.shellState = 'ready';
+      section.hidden = false;
       trackColorBlockLoad('color-wheel');
     } catch (error) {
       window.lana?.log(`Color Wheel init error: ${error.message}`, {
         tags: 'color-wheel,init',
       });
       block.dataset.blockStatus = 'error';
+      block.dataset.shellState = 'error';
       cleanup();
       block.replaceChildren();
+      if (headline) block.append(headline);
       block.append(createTag('p', { class: 'color-wheel-error' }, 'Failed to load Color Wheel.'));
     } finally {
+      loadingScreen.element.remove();
+      block.setAttribute('aria-busy', 'false');
       window.removeEventListener('dragover', earlyPreventFileDrop);
       window.removeEventListener('drop', earlyPreventFileDrop);
     }
