@@ -242,16 +242,12 @@ describe('createToolbar', () => {
   });
 
   describe('event bus', () => {
-    // TODO: Fix this MWPW-192264
-    it.skip('on("edit", cb) fires when Edit button clicked', () => {
-      const onEdit = sinon.stub();
-      const toolbar = createToolbar(defaultOptions({ onEdit }));
+    it('on("edit", cb) fires when Edit button clicked', () => {
+      // The edit handler navigates via window.location.href unless isTestEnv is set
+      // (the suite's afterEach resets it to false).
+      window.isTestEnv = true;
+      const toolbar = createToolbar(defaultOptions());
       document.body.appendChild(toolbar.element);
-
-      // Prevent the edit link from navigating the page away during tests
-      toolbar.element.addEventListener('click', (e) => {
-        if (e.target.closest('a')) e.preventDefault();
-      });
 
       const cb = sinon.stub();
       toolbar.on('edit', cb);
