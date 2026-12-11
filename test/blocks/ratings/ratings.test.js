@@ -302,13 +302,13 @@ describe('Ratings Block - slider interactions', () => {
     expect(sliderFill.style.width).to.not.equal('');
   });
 
-  it('scrollToScrollAnchor: ArrowLeft keyup decrements slider value (first-time path)', async () => {
+  it('scrollToScrollAnchor: ArrowLeft keydown decrements slider value (first-time path)', async () => {
     await decorate(block);
     await waitForSlider(block);
 
     const input = block.querySelector('input[type=range]');
     input.value = '3';
-    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowLeft' }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' }));
 
     expect(parseFloat(input.value)).to.equal(2);
     expect(block.classList.contains('two-stars')).to.be.true;
@@ -320,25 +320,46 @@ describe('Ratings Block - slider interactions', () => {
 
     const input = block.querySelector('input[type=range]');
     input.value = '5';
-    // First keyup — firstTimeInteract=true
-    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowLeft' }));
+    // First keydown — firstTimeInteract=true
+    input.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' }));
     expect(parseFloat(input.value)).to.equal(4);
-    // Second keyup — firstTimeInteract=false (direct scroll path)
-    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowLeft' }));
+    // Second keydown — firstTimeInteract=false (direct scroll path)
+    input.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' }));
     expect(parseFloat(input.value)).to.equal(3);
   });
 
-  it('scrollToScrollAnchor: ArrowRight keyup triggers updateSliderValue (value clamped to max)', async () => {
+  it('ArrowRight keydown moves exactly one step and prevents the native step', async () => {
     await decorate(block);
     await waitForSlider(block);
 
     const input = block.querySelector('input[type=range]');
     input.value = '3';
-    // += 1 concatenates ('3' + 1 = '31'), range input clamps to max=5
-    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight' }));
+    const event = new KeyboardEvent('keydown', { code: 'ArrowRight', cancelable: true });
+    input.dispatchEvent(event);
 
-    expect(parseFloat(input.value)).to.equal(5);
-    expect(block.classList.contains('five-stars')).to.be.true;
+    expect(event.defaultPrevented).to.be.true;
+    expect(parseFloat(input.value)).to.equal(4);
+    expect(block.classList.contains('four-stars')).to.be.true;
+    expect(input.getAttribute('aria-valuetext')).to.equal(
+      block.querySelector('.tooltip--text').textContent,
+    );
+    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight' }));
+    expect(parseFloat(input.value)).to.equal(4);
+  });
+
+  it('keeps value, star class and aria-valuetext in agreement for 1 to 5', async () => {
+    await decorate(block);
+    await waitForSlider(block);
+
+    const input = block.querySelector('input[type=range]');
+    const tooltipText = block.querySelector('.tooltip--text');
+    [1, 2, 3, 4, 5].forEach((n) => {
+      input.value = String(n);
+      input.dispatchEvent(new Event('change'));
+      expect(input.value).to.equal(String(n));
+      expect(input.getAttribute('aria-valuetext')).to.equal(tooltipText.textContent);
+      expect(input.getAttribute('aria-valuetext')).to.not.equal('undefined');
+    });
   });
 
   it('mousedown removes transition from tooltip and slider fill', async () => {
@@ -418,9 +439,9 @@ describe('Ratings Block - slider interactions', () => {
     expect(sliderFill.style.width).to.equal('170px');
 
     input.value = '3';
-    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowLeft' }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' }));
     expect(input.value).to.equal('4');
-    input.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight' }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight' }));
     expect(input.value).to.equal('3');
   });
 
@@ -453,6 +474,62 @@ describe('Ratings Block - slider interactions', () => {
 
     const commentBox = block.querySelector('.slider-comment');
     expect(commentBox.classList.contains('comment--appear')).to.be.true;
+  });
+
+  const waitForValueText = async (input, timeout = 8000) => {
+    const start = Date.now();
+    while (!input.getAttribute('aria-valuetext')) {
+      if (Date.now() - start > timeout) return false;
+      await new Promise((r) => { setTimeout(r, 100); });
+    }
+    return true;
+  };
+
+  it('starts untouched at 5 with matching stars, tooltip and announcement', async () => {
+    const setItemSpy = sinon.spy(Storage.prototype, 'setItem');
+    await decorate(block);
+    await waitForSlider(block);
+    const input = block.querySelector('input[type=range]');
+    await waitForValueText(input);
+    const { replaceKey } = await import(`${getLibs()}/features/placeholders.js`);
+    const { getConfig } = await import(`${getLibs()}/utils/utils.js`);
+    const expectedText = await replaceKey('five-star-rating', getConfig());
+
+    const tooltipText = block.querySelector('.tooltip--text').textContent;
+    const valueText = input.getAttribute('aria-valuetext');
+    expect(input.value).to.equal('5');
+    expect(input.value).to.not.equal('4.5');
+    expect(block.classList.contains('five-stars')).to.be.true;
+    expect(block.classList.contains('rated')).to.be.false;
+    expect(block.classList.contains('submitted')).to.be.false;
+    const feedbackWrites = setItemSpy.getCalls()
+      .filter((c) => String(c.args[0]).startsWith('ccxActionRatingsFeedback'));
+    expect(feedbackWrites).to.have.length(0);
+    expect(window.ratingSubmitCountdown).to.not.be.ok;
+    expect(block.querySelector('.timer')).to.not.exist;
+    expect(tooltipText).to.not.be.empty;
+    expect(tooltipText).to.equal(valueText);
+    expect(tooltipText).to.equal(expectedText);
+    expect(tooltipText).to.not.include('undefined');
+    expect(valueText).to.not.include('undefined');
+  });
+
+  it('keeps a restored rating of 4 with its own presentation', async () => {
+    localStorage.setItem('ccxActionRatingsFeedbacknalaTestRatings', '4,previous feedback');
+    await decorate(block);
+    await waitForSlider(block);
+    const input = block.querySelector('input[type=range]');
+    await waitForValueText(input);
+    const { replaceKey } = await import(`${getLibs()}/features/placeholders.js`);
+    const { getConfig } = await import(`${getLibs()}/utils/utils.js`);
+    const expectedText = await replaceKey('four-star-rating', getConfig());
+
+    const tooltipText = block.querySelector('.tooltip--text').textContent;
+    expect(input.value).to.equal('4');
+    expect(block.classList.contains('four-stars')).to.be.true;
+    expect(block.classList.contains('five-stars')).to.be.false;
+    expect(tooltipText).to.equal(input.getAttribute('aria-valuetext'));
+    expect(tooltipText).to.equal(expectedText);
   });
 
   it('decorateCannotRateBlock: shows submitted state when user has already rated', async () => {
