@@ -6,12 +6,18 @@ import { loadPicker } from '../../../../scripts/color-shared/spectrum/load-spect
 import {
   isMobileOrTabletViewport,
   isMobileViewport,
-  isValidHex,
+  normalizeHex,
 } from '../../../../scripts/color-shared/utils/utilities.js';
 import { createColorEditAdapter } from '../../../../scripts/color-shared/adapters/litComponentAdapters.js';
 
 function labelToId(labelText) {
   return `color-input-${labelText.toLowerCase().replaceAll(/\s+/g, '-').replaceAll(/[^a-z0-9-]/g, '')}`;
+}
+
+function requireHex(value) {
+  const hex = normalizeHex(value);
+  if (!hex) throw new TypeError('createColorInput: value must be a three- or six-digit HEX color');
+  return hex;
 }
 
 export function shouldAutoFocusColorEditInput() {
@@ -42,7 +48,7 @@ export function createColorInput(config) {
   const {
     label = '',
     ariaLabel = defaultStrings.colorValueAriaLabel,
-    value = '#FFFFFF',
+    value: initialValue = '#FFFFFF',
     onInput,
     onChange,
     onColorChangeEnd,
@@ -51,6 +57,7 @@ export function createColorInput(config) {
     baseColorStrings,
   } = config;
   const commitCallback = onColorChangeEnd || onChange;
+  const value = requireHex(initialValue);
 
   let lastValidHex = value;
   let activePopover = null;
@@ -91,7 +98,6 @@ export function createColorInput(config) {
     name: inputId,
     class: 'ax-color-input__input',
     value,
-    maxlength: '7',
     readonly: 'readonly',
     'aria-haspopup': 'dialog',
     ...(label ? {} : { 'aria-label': ariaLabel }),
@@ -128,18 +134,19 @@ export function createColorInput(config) {
   }
 
   function syncEditorHexValue(hex) {
-    if (!isValidHex(hex)) return false;
+    const normalized = normalizeHex(hex);
+    if (!normalized) return false;
 
-    lastValidHex = hex;
-    input.value = hex;
-    swatch.style.background = hex;
+    lastValidHex = normalized;
+    input.value = normalized;
+    swatch.style.background = normalized;
     return true;
   }
 
   function resolveColorEditPalette() {
     const paletteConfig = getColorEditPalette?.({ value: lastValidHex }) || {};
     const palette = Array.isArray(paletteConfig.palette)
-      ? paletteConfig.palette.filter(isValidHex)
+      ? paletteConfig.palette.map(normalizeHex).filter(Boolean)
       : [];
 
     if (!palette.length) {
@@ -249,17 +256,18 @@ export function createColorInput(config) {
     }, {
       onColorChange: ({ hex }) => {
         if (syncEditorHexValue(hex)) {
-          runWithEditorSync(() => onInput?.({ value: hex }));
+          runWithEditorSync(() => onInput?.({ value: lastValidHex }));
         }
       },
       onColorChangeEnd: ({ hex }) => {
-        syncEditorHexValue(hex);
-        runWithEditorSync(() => commitEditorValueIfChanged());
+        if (syncEditorHexValue(hex)) {
+          runWithEditorSync(() => commitEditorValueIfChanged());
+        }
       },
       onSwatchSelect: ({ index }) => {
         const hex = palette[index];
         if (hex && syncEditorHexValue(hex)) {
-          runWithEditorSync(() => onInput?.({ value: hex }));
+          runWithEditorSync(() => onInput?.({ value: lastValidHex }));
         }
       },
       onClose: () => closeEditor(),
@@ -369,12 +377,10 @@ export function createColorInput(config) {
     },
 
     setValue(hex, { resetCommitBaseline = !syncingFromEditor } = {}) {
-      lastValidHex = hex;
+      syncEditorHexValue(requireHex(hex));
       if (resetCommitBaseline) {
-        editorOpenValue = hex;
+        editorOpenValue = lastValidHex;
       }
-      input.value = hex;
-      swatch.style.background = hex;
       syncActiveEditorPalette();
     },
 

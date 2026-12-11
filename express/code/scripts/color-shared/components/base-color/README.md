@@ -2,6 +2,8 @@
 
 A standalone color picker with a color area, hue slider, channel sliders, and support for multiple color modes (HEX, RGB, HSB, Lab). Includes a lock toggle and mobile bottom-sheet layout.
 
+HEX fields accept three or six digits, an optional leading `#`, either case, and surrounding whitespace. Valid edits update the color live without rewriting the draft or moving the caret. Enter or blur commits uppercase `#RRGGBB` once. Invalid drafts retain the last valid applied color and show the localized `hexError` feedback; alpha HEX is not supported.
+
 ## Properties
 
 | Property | Attribute | Type | Default | Description |

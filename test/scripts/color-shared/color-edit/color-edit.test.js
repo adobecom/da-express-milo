@@ -1,6 +1,7 @@
 /* eslint-disable no-underscore-dangle */
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
+import hexInputContract from '../mocks/hexInputContract.js';
 
 import '../../../../express/code/scripts/color-shared/components/color-edit/index.js';
 
@@ -22,6 +23,16 @@ describe('ColorEdit component', () => {
     if (el?.parentNode) el.remove();
     el = null;
     await new Promise((r) => { setTimeout(r, 50); });
+  });
+
+  hexInputContract({
+    createElement,
+    selector: '.ce-hex-field',
+    appliedColor: (element) => element.palette[element.selectedIndex],
+    props: {
+      palette: ['#FF0000'],
+      baseColorStrings: { hexError: 'Localized HEX error' },
+    },
   });
 
   describe('registration and defaults', () => {

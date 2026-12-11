@@ -1,5 +1,6 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
+import { executeServerCommand, sendKeys } from '@web/test-runner-commands';
 import { createCheckerRenderer } from '../../../../express/code/blocks/color-contrast-checker/renderers/createCheckerRenderer.js';
 import createContrastDataService from '../../../../express/code/blocks/color-contrast-checker/services/createContrastDataService.js';
 import createRecommendationService from '../../../../express/code/blocks/color-contrast-checker/services/createRecommendationService.js';
@@ -254,5 +255,64 @@ describe('createCheckerRenderer', () => {
     expect(editor.palette).to.deep.equal(colors);
     expect(editor.selectedIndex).to.equal(1);
     expect(editor.showPalette).to.equal(true);
+  });
+
+  it('recalculates contrast from rendered short HEX edits and retains it after an invalid paste', async () => {
+    await executeServerCommand('bring-to-front');
+    const container = document.createElement('div');
+    document.body.append(container);
+    renderer = createCheckerRenderer({
+      container,
+      dataService: createContrastDataService(),
+      config: { initialForeground: '#FFFFFF', initialBackground: '#FFFFFF' },
+      services: { recommendation: createRecommendationService() },
+    });
+    await renderer.render();
+    container.querySelector('.ax-color-input__field').click();
+    const editor = await waitForElement('color-edit');
+    await editor.updateComplete;
+    await waitForFrame();
+    await waitForFrame();
+    await customElements.whenDefined('sp-textfield');
+    const field = editor.shadowRoot.querySelector('.ce-hex-field');
+    await field.updateComplete;
+    const input = field.shadowRoot.querySelector('input');
+    input.focus();
+    input.select();
+    await sendKeys({ type: '000' });
+    await sendKeys({ press: 'Enter' });
+    input.blur();
+    await editor.updateComplete;
+    await field.updateComplete;
+    expect(input.value).to.equal('#000000');
+    expect(container.querySelector('.ax-color-input__input').value).to.equal('#000000');
+    expect(container.querySelector('.cc-contrast-ratio-badge').textContent.trim()).to.equal('21 : 1');
+
+    input.focus();
+    input.select();
+    await sendKeys({ type: ' abcdef ' });
+    await editor.updateComplete;
+    expect(input.value).to.equal(' abcdef ');
+    input.blur();
+    await editor.updateComplete;
+    await field.updateComplete;
+    expect(input.value).to.equal('#ABCDEF');
+    expect(container.querySelector('.ax-color-input__input').value).to.equal('#ABCDEF');
+    expect(container.querySelector('.cc-contrast-ratio-badge').textContent.trim()).to.equal('1.65 : 1');
+
+    input.focus();
+    input.select();
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text', '#12345678');
+    input.dispatchEvent(new ClipboardEvent('paste', {
+      clipboardData, bubbles: true, composed: true, cancelable: true,
+    }));
+    input.blur();
+    await editor.updateComplete;
+    await field.updateComplete;
+    expect(input.value).to.equal('12345678');
+    expect(input.getAttribute('aria-invalid')).to.equal('true');
+    expect(container.querySelector('.ax-color-input__input').value).to.equal('#ABCDEF');
+    expect(container.querySelector('.cc-contrast-ratio-badge').textContent.trim()).to.equal('1.65 : 1');
   });
 });

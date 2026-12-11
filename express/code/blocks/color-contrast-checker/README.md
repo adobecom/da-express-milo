@@ -31,3 +31,7 @@ contrast-checker/
 ## Events
 
 The renderer emits `contrast-change` with `{ foreground, background, ratio, normalAA, largeAA, normalAAA, largeAAA, uiComponents }` whenever either color changes.
+
+## Programmatic color input
+
+`createColorInput({ value })` and its `setValue(value)` method normalize three- or six-digit HEX strings with an optional `#`, either case, and surrounding whitespace. An omitted initial value defaults to `#FFFFFF`. Invalid programmatic values throw `TypeError`; a rejected setter leaves the displayed and applied color unchanged. Invalid user-entered drafts instead retain the last valid color and show localized validation feedback.

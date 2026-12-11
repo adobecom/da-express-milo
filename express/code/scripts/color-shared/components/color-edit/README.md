@@ -2,6 +2,8 @@
 
 A color editing panel with palette swatches, a color picker (via `<base-color>`), mode switching (RGB / HEX), and mobile bottom-sheet support.
 
+HEX editing follows the [base-color input contract](../base-color/README.md): three or six digits, optional `#`, either case, and surrounding whitespace. Valid drafts update the selected palette swatch live; Enter or blur canonicalizes to uppercase `#RRGGBB` and emits one `color-change-end`. Invalid drafts keep the last valid color and use `baseColorStrings.hexError` for accessible feedback.
+
 ## Properties
 
 | Property | Attribute | Type | Default | Description |

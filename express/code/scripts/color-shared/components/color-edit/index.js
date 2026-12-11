@@ -9,6 +9,9 @@ import {
 import { loadSwatch, loadMenu, loadTextfield } from '../../spectrum/load-spectrum.js';
 import { trapFocus, disableBackgroundScroll, restoreBackgroundScroll } from '../../spectrum/utils/a11y.js';
 import { DEFAULT_PLACEHOLDERS as COLOR_EDIT_DEFAULTS } from '../../i18n/loadColorEditPlaceholders.js';
+import { DEFAULT_PLACEHOLDERS as BASE_COLOR_DEFAULTS } from '../../i18n/loadBaseColorPlaceholders.js';
+import { normalizeHex } from '../../utils/utilities.js';
+import { pasteHex, HEX_INPUT_PATTERN } from '../../utils/hexInput.js';
 import '../base-color/index.js';
 
 const COLOR_MODES = ['HEX', 'RGB', 'HSB', 'Lab'];
@@ -33,6 +36,7 @@ class ColorEdit extends LitElement {
       _brightness: { type: Number, state: true },
       _modeMenuOpen: { type: Boolean, state: true },
       _liveRegionText: { type: String, state: true },
+      _hexError: { type: Boolean, state: true },
     };
   }
 
@@ -51,6 +55,7 @@ class ColorEdit extends LitElement {
     this._brightness = 100;
     this._modeMenuOpen = false;
     this._liveRegionText = '';
+    this._hexError = false;
   }
 
   get _rgb() {
@@ -441,6 +446,8 @@ class ColorEdit extends LitElement {
 
   _onBaseColorChange(e) {
     e.stopPropagation();
+    this._hexDraft = null;
+    this._hexError = false;
     const { hue, saturation, brightness } = e.detail;
     this._hue = hue;
     this._saturation = saturation;
@@ -457,14 +464,10 @@ class ColorEdit extends LitElement {
     const field = e.target;
     const value = field.value;
 
-    const hex = value.replace(/#/g, '');
-    const normalized = `#${hex}`;
-    if (value !== normalized) {
-      field.value = normalized;
-    }
-
-    if (hex.match(/^[0-9A-Fa-f]{6}$/)) {
-      const rgb = hexToRGB(`#${hex}`);
+    const hex = normalizeHex(value);
+    if (hex) {
+      this._hexError = false;
+      const rgb = hexToRGB(hex);
       if (!rgb) return;
       const hsb = rgbToHSB(rgb.red / 255, rgb.green / 255, rgb.blue / 255);
       this._hue = hsb.hue;
@@ -475,34 +478,39 @@ class ColorEdit extends LitElement {
         newPalette[this.selectedIndex] = this._hex;
         this.palette = newPalette;
       }
+    }
+    this._hexDraft = { value, hex: this._hex };
+    if (hex) {
       this._emitColorChange();
       this._announceColorChange();
     }
+    this.requestUpdate();
   }
 
   _onHexPaste(e) {
-    const pasted = (e.clipboardData && e.clipboardData.getData('text')) || '';
-    const stripped = pasted.replace(/#/g, '');
-    if (stripped === pasted) return;
+    pasteHex(e);
+  }
+
+  _onHexKeydown(e) {
+    if (e.key !== 'Enter') return;
     e.preventDefault();
-    const input = e.composedPath().find((el) => el instanceof HTMLInputElement) || document.activeElement;
-    if (!input || !(input instanceof HTMLInputElement)) return;
-    const start = input.selectionStart ?? input.value.length;
-    const end = input.selectionEnd ?? input.value.length;
-    const value = input.value.slice(0, start) + stripped + input.value.slice(end);
-    input.value = value;
-    input.setSelectionRange(start + stripped.length, start + stripped.length);
-    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    this._onHexCommit(e);
   }
 
   _onHexCommit(e) {
-    const hex = e.target.value.replace(/#/g, '').trim();
-    if (!hex.match(/^[0-9A-Fa-f]{6}$/)) {
-      e.target.value = this._hex;
-      this.requestUpdate();
+    const field = e.target;
+    if (!this._hexDraft && field.value === this._hex) return;
+    const hex = normalizeHex(field.value);
+    if (!hex) {
+      this._hexError = true;
     } else {
+      if (this._hex !== hex) this._onHexInput(e);
+      this._hexDraft = null;
+      this._hexError = false;
+      field.value = hex;
       this._emitColorChangeEnd();
     }
+    this.requestUpdate();
   }
 
   _renderHexInput() {
@@ -513,14 +521,18 @@ class ColorEdit extends LitElement {
         <sp-textfield
           class="ce-hex-field"
           size="m"
-          maxlength="7"
-          .value=${this._hex}
+          .value=${this._hexDraft?.hex === this._hex ? this._hexDraft.value : this._hex}
+          pattern=${HEX_INPUT_PATTERN}
+          required
+          ?invalid=${this._hexError}
           label="${s.hexFieldLabel}"
           label-visibility="none"
           @input=${this._onHexInput}
           @paste=${this._onHexPaste}
           @change=${this._onHexCommit}
-        ></sp-textfield>
+          @focusout=${this._onHexCommit}
+          @keydown=${this._onHexKeydown}
+        >${this._hexError ? html`<span slot="negative-help-text" role="alert">${this.baseColorStrings?.hexError || BASE_COLOR_DEFAULTS.hexError}</span>` : nothing}</sp-textfield>
       </div>
     `;
   }

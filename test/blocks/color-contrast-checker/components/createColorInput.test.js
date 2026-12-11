@@ -1,5 +1,6 @@
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
+import { executeServerCommand, sendKeys } from '@web/test-runner-commands';
 import {
   createColorInput,
   shouldAutoFocusColorEditInput,
@@ -118,6 +119,78 @@ describe('createColorInput', () => {
   it('auto-focuses the color-edit hex input on desktop only', () => {
     stubViewport(matchMediaStub, { mobile: false, tablet: false });
     expect(shouldAutoFocusColorEditInput()).to.be.true;
+  });
+
+  it('normalizes programmatic values and explicitly rejects invalid initialization and updates', () => {
+    expect(() => createColorInput({ value: 'invalid' }))
+      .to.throw(TypeError, 'createColorInput: value must be a three- or six-digit HEX color');
+    const input = createColorInput({ value: ' #aBc ' });
+    document.body.append(input.element);
+    const swatch = input.element.querySelector('.ax-color-input__swatch');
+    expect(input.getValue()).to.equal('#AABBCC');
+    expect(swatch.style.background).to.equal('rgb(170, 187, 204)');
+    input.setValue(' f0a ');
+    expect(input.getValue()).to.equal('#FF00AA');
+    expect(() => input.setValue('#12345678'))
+      .to.throw(TypeError, 'createColorInput: value must be a three- or six-digit HEX color');
+    expect(input.getValue()).to.equal('#FF00AA');
+    expect(swatch.style.background).to.equal('rgb(255, 0, 170)');
+    input.destroy();
+  });
+
+  ['Enter', 'blur'].forEach((action) => {
+    it(`syncs actual editor typing and ${action} with the displayed value and swatch, committing only once`, async () => {
+      await executeServerCommand('bring-to-front');
+      const onInput = sinon.spy();
+      const onChange = sinon.spy();
+      const input = createColorInput({
+        label: 'Foreground color',
+        value: '#FFFFFF',
+        onInput,
+        onChange,
+      });
+      document.body.append(input.element);
+      input.element.querySelector('.ax-color-input__field').click();
+      const editor = await waitForElement('color-edit');
+      await editor.updateComplete;
+      await waitForCondition(() => editor.open);
+      await waitFrames(2);
+      await customElements.whenDefined('sp-textfield');
+      const field = editor.shadowRoot.querySelector('.ce-hex-field');
+      await field.updateComplete;
+      const nativeInput = field.shadowRoot.querySelector('input');
+      nativeInput.focus();
+      nativeInput.select();
+      await sendKeys({ type: ' #aBc ' });
+      await editor.updateComplete;
+      expect(nativeInput.value).to.equal(' #aBc ');
+      expect(input.getValue()).to.equal('#AABBCC');
+      expect(input.element.querySelector('.ax-color-input__swatch').style.background)
+        .to.equal('rgb(170, 187, 204)');
+      expect(editor.palette[editor.selectedIndex]).to.equal('#AABBCC');
+      expect(onInput.lastCall.args[0]).to.deep.equal({ value: '#AABBCC' });
+      expect(onChange.callCount).to.equal(0);
+      if (action === 'Enter') await sendKeys({ press: 'Enter' });
+      nativeInput.blur();
+      await editor.updateComplete;
+      await field.updateComplete;
+      expect(nativeInput.value).to.equal('#AABBCC');
+      expect(onChange.callCount).to.equal(1);
+      expect(onChange.firstCall.args[0]).to.deep.equal({ value: '#AABBCC' });
+
+      nativeInput.focus();
+      nativeInput.select();
+      await sendKeys({ type: '#xyz' });
+      if (action === 'Enter') await sendKeys({ press: 'Enter' });
+      nativeInput.blur();
+      await editor.updateComplete;
+      expect(input.getValue()).to.equal('#AABBCC');
+      expect(editor.palette[editor.selectedIndex]).to.equal('#AABBCC');
+      expect(onChange.callCount).to.equal(1);
+      editor.dispatchEvent(new CustomEvent('panel-close', { bubbles: true, composed: true }));
+      expect(onChange.callCount).to.equal(1);
+      input.destroy();
+    });
   });
 
   // Fix test MWPW-192264
