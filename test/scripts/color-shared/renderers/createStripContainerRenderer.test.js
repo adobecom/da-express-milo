@@ -58,8 +58,7 @@ describe('createStripContainerRenderer', () => {
     window.removeEventListener('error', errorHandler, true);
   });
 
-  // TODO: Fix test MWPW-192264
-  it.skip('opens the desktop color editor after render and cleans up its ResizeObserver', async () => {
+  it('opens the desktop color editor after render and cleans up its ResizeObserver', async () => {
     const disconnectSpy = sinon.spy();
     window.ResizeObserver = class {
       constructor(callback) {

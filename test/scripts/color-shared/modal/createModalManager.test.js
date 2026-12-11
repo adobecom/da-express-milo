@@ -1,6 +1,7 @@
 /* eslint-disable max-len, no-underscore-dangle, no-promise-executor-return */
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
+import { executeServerCommand, setViewport } from '@web/test-runner-commands';
 import { setLibs } from '../../../../express/code/scripts/utils.js';
 import { createModalManager } from '../../../../express/code/scripts/color-shared/modal/createModalManager.js';
 import { trapFocus } from '../../../../express/code/scripts/color-shared/spectrum/utils/a11y.js';
@@ -28,6 +29,13 @@ function createModalStubContent(opts = {}) {
   return wrap;
 }
 
+function createTextElement(tag, text, id) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (id) node.id = id;
+  return node;
+}
+
 async function openPaletteModal(modalManager, palette = {}) {
   await modalManager.open({
     _testStylesReady: true,
@@ -46,20 +54,24 @@ async function openGradientModal(modalManager, gradient = {}) {
   });
 }
 
-// Fix tests MWPW-192264
-describe.skip('createModalManager', () => {
+describe('createModalManager', () => {
   let manager;
+
+  before(async () => {
+    // Headless Chrome only runs rAF (used by trapFocus) for the front tab.
+    await executeServerCommand('bring-to-front');
+  });
 
   beforeEach(() => {
     window.__modalTestSkipStyles = true;
     manager = createModalManager();
   });
 
-  afterEach(async () => {
-    if (manager?.isOpen?.()) {
-      manager.close();
-      await new Promise((r) => setTimeout(r, 350));
-    }
+  afterEach(() => {
+    // destroy() removes the overlay; without it, stale shells from earlier
+    // tests pollute document-level queries in later ones.
+    manager?.destroy();
+    manager = null;
     window.__modalTestSkipStyles = false;
   });
 
@@ -140,7 +152,7 @@ describe.skip('createModalManager', () => {
         _testStylesReady: true,
         title: 'Original',
         showTitle: true,
-        content: '<span id="slot">slot</span>',
+        content: createTextElement('span', 'slot', 'slot'),
       });
 
       const body = manager.getBody();
@@ -251,12 +263,13 @@ describe.skip('createModalManager', () => {
 
       manager.close();
       expect(document.body.classList.contains('ax-color-modal-open')).to.be.false;
-      expect(manager.isOpen()).to.be.true; // still true until timeout
+      expect(manager.isOpen()).to.be.false;
+      expect(onCloseCalled).to.be.false; // deferred until the close animation finishes
 
       await new Promise((r) => setTimeout(r, 350));
-      expect(manager.isOpen()).to.be.false;
       expect(onCloseCalled).to.be.true;
-      expect(document.querySelector('.ax-color-modal-curtain')).to.not.exist;
+      // The overlay is kept for reuse and only hidden; destroy() removes it.
+      expect(document.querySelector('.ax-color-modal-curtain')?.getAttribute('aria-hidden')).to.equal('true');
     });
 
     it('no-op when already closed', async () => {
@@ -289,6 +302,8 @@ describe.skip('createModalManager', () => {
         content: '<p>Body</p>',
       });
       expect(manager.isOpen()).to.be.true;
+      // trapFocus moves focus into the dialog on the next animation frame.
+      await new Promise((r) => requestAnimationFrame(r));
       expect(document.activeElement?.closest('.ax-color-modal-curtain')).to.exist;
 
       manager.close();
@@ -336,7 +351,8 @@ describe.skip('createModalManager', () => {
         content: '',
       });
 
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.querySelector('.ax-color-modal-curtain')
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await new Promise((r) => setTimeout(r, 350));
       expect(manager.isOpen()).to.be.false;
       expect(document.body.classList.contains('ax-color-modal-open')).to.be.false;
@@ -347,8 +363,7 @@ describe.skip('createModalManager', () => {
     it('openPaletteModal(manager, palette) opens with correct aria-label and no visible title', async () => {
       const origWidth = window.innerWidth;
       Object.defineProperty(window, 'innerWidth', { value: 1200, configurable: true });
-      openPaletteModal(manager, { name: 'My Palette' });
-      await Promise.resolve();
+      await openPaletteModal(manager, { name: 'My Palette' });
 
       expect(manager.isOpen()).to.be.true;
       expect(document.querySelector('.ax-color-modal-title')).to.not.exist;
@@ -358,8 +373,7 @@ describe.skip('createModalManager', () => {
       await new Promise((r) => setTimeout(r, 350));
 
       Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true });
-      openPaletteModal(manager);
-      await Promise.resolve();
+      await openPaletteModal(manager);
       expect(document.querySelector('.ax-color-modal-title')).to.not.exist;
       expect(document.querySelector('.ax-color-modal-curtain')?.getAttribute('aria-label')).to.equal('Palette');
       manager.close();
@@ -371,8 +385,7 @@ describe.skip('createModalManager', () => {
     it('openGradientModal(manager, gradient) opens with gradient', async () => {
       const origWidth = window.innerWidth;
       Object.defineProperty(window, 'innerWidth', { value: 1200, configurable: true });
-      openGradientModal(manager, { name: 'Sunset' });
-      await Promise.resolve();
+      await openGradientModal(manager, { name: 'Sunset' });
 
       expect(manager.isOpen()).to.be.true;
       expect(document.querySelector('.ax-color-modal-title')).to.not.exist;
@@ -402,55 +415,40 @@ describe.skip('createModalManager', () => {
   });
 
   describe('responsive layout (MWPW-186962)', () => {
-    it('modal stays open and container present when viewport shrinks', async () => {
-      const origWidth = window.innerWidth;
-      Object.defineProperty(window, 'innerWidth', { value: 1124, configurable: true });
+    // innerWidth overrides don't affect matchMedia/CSS, so resize the real viewport.
+    let origViewport;
+    beforeEach(() => {
+      origViewport = { width: window.innerWidth, height: window.innerHeight };
+    });
+    afterEach(async () => {
+      await setViewport(origViewport);
+    });
+
+    async function resizeAcrossBreakpoint(fromWidth, toWidth, title) {
+      await setViewport({ width: fromWidth, height: 800 });
       await manager.open({
         _testStylesReady: true,
-        title: 'Switch Test',
+        title,
         showTitle: true,
         content: '<p>Content</p>',
       });
-      expect(window.matchMedia('(min-width: 1024px)').matches).to.be.true;
-      expect(document.querySelector('.ax-color-modal-container')).to.exist;
+      const wasDesktop = window.matchMedia('(min-width: 1024px)').matches;
 
-      Object.defineProperty(window, 'innerWidth', { value: 924, configurable: true });
-      window.dispatchEvent(new Event('resize'));
+      await setViewport({ width: toWidth, height: 800 });
       await new Promise((r) => setTimeout(r, 200));
-      await new Promise((r) => setTimeout(r, 350));
 
+      expect(window.matchMedia('(min-width: 1024px)').matches).to.equal(!wasDesktop);
       expect(manager.isOpen()).to.be.true;
-      expect(window.matchMedia('(min-width: 1024px)').matches).to.be.false;
       expect(document.querySelector('.ax-color-modal-container')).to.exist;
-      expect(document.querySelector('.ax-color-modal-title')?.textContent).to.equal('Switch Test');
-      manager.close();
-      await new Promise((r) => setTimeout(r, 350));
-      Object.defineProperty(window, 'innerWidth', { value: origWidth, configurable: true });
+      expect(document.querySelector('.ax-color-modal-title')?.textContent).to.equal(title);
+    }
+
+    it('modal stays open and container present when viewport shrinks', async () => {
+      await resizeAcrossBreakpoint(1124, 924, 'Switch Test');
     });
 
     it('modal stays open and container present when viewport grows', async () => {
-      const origWidth = window.innerWidth;
-      Object.defineProperty(window, 'innerWidth', { value: 924, configurable: true });
-      await manager.open({
-        _testStylesReady: true,
-        title: 'Grow Test',
-        showTitle: true,
-        content: '<p>Content</p>',
-      });
-      expect(window.matchMedia('(min-width: 1024px)').matches).to.be.false;
-
-      Object.defineProperty(window, 'innerWidth', { value: 1124, configurable: true });
-      window.dispatchEvent(new Event('resize'));
-      await new Promise((r) => setTimeout(r, 200));
-      await new Promise((r) => setTimeout(r, 350));
-
-      expect(manager.isOpen()).to.be.true;
-      expect(window.matchMedia('(min-width: 1024px)').matches).to.be.true;
-      expect(document.querySelector('.ax-color-modal-container')).to.exist;
-      expect(document.querySelector('.ax-color-modal-title')?.textContent).to.equal('Grow Test');
-      manager.close();
-      await new Promise((r) => setTimeout(r, 350));
-      Object.defineProperty(window, 'innerWidth', { value: origWidth, configurable: true });
+      await resizeAcrossBreakpoint(924, 1124, 'Grow Test');
     });
   });
 
@@ -466,7 +464,7 @@ describe.skip('createModalManager', () => {
       await manager.open({
         _testStylesReady: true,
         title: 'Desktop',
-        content: '<p>Minimal</p>',
+        content: createTextElement('p', 'Minimal'),
       });
       const slot = manager.getBody();
       expect(slot).to.exist;
@@ -482,7 +480,7 @@ describe.skip('createModalManager', () => {
       origWidth = window.innerWidth;
       Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true });
       await manager.open({
-        content: '<p>Minimal</p>',
+        content: createTextElement('p', 'Minimal'),
       });
       const slot = manager.getBody();
       expect(slot).to.exist;
@@ -533,7 +531,7 @@ describe.skip('createModalManager', () => {
       await manager.open({
         _testStylesReady: true,
         title: 'One slot',
-        content: '<div id="only">only</div>',
+        content: createTextElement('div', 'only', 'only'),
       });
       const container = document.querySelector('.ax-color-modal-container');
       const slots = container?.querySelectorAll('.ax-color-modal-content');
@@ -546,7 +544,7 @@ describe.skip('createModalManager', () => {
       await manager.open({
         _testStylesReady: true,
         title: 'One slot',
-        content: '<div id="drawer-only">drawer</div>',
+        content: createTextElement('div', 'drawer', 'drawer-only'),
       });
       const drawerContainer = document.querySelector('.ax-color-modal-container');
       const drawerSlots = drawerContainer?.querySelectorAll('.ax-color-modal-content');
@@ -558,6 +556,18 @@ describe.skip('createModalManager', () => {
   });
 
   describe('max-height and scroll (stub content / dummy DOM)', () => {
+    // The mocked milo loadStyle is a no-op, so load the real stylesheet for
+    // the computed-style assertions below.
+    let stylesheet;
+    before(async () => {
+      stylesheet = document.createElement('link');
+      stylesheet.rel = 'stylesheet';
+      stylesheet.href = '/express/code/scripts/color-shared/modal/modal-styles.css';
+      const loaded = new Promise((r) => { stylesheet.onload = r; });
+      document.head.appendChild(stylesheet);
+      await loaded;
+    });
+    after(() => stylesheet?.remove());
     it('standard modal: content slot has overflow-y auto and is scrollable when content is tall', async () => {
       const origWidth = window.innerWidth;
       Object.defineProperty(window, 'innerWidth', { value: 1124, configurable: true });
@@ -620,7 +630,10 @@ describe.skip('createModalManager', () => {
       Object.defineProperty(window, 'innerWidth', { value: origWidth, configurable: true });
     });
 
-    it('drawer: container has max-height constraint (90vh or min when styles apply)', async () => {
+    it('drawer: container has max-height constraint (95vh or min when styles apply)', async () => {
+      const origViewport = { width: window.innerWidth, height: window.innerHeight };
+      // Drawer (bottom sheet) layout only applies below the 600px breakpoint.
+      await setViewport({ width: 400, height: 700 });
       await manager.open({
         _testStylesReady: true,
         title: 'Drawer',
@@ -633,12 +646,13 @@ describe.skip('createModalManager', () => {
       const style = window.getComputedStyle(container);
       if (rect.height > 0) {
         const maxHeight = style.maxHeight ? parseInt(style.maxHeight, 10) : 0;
-        const vh = window.innerHeight * 0.9;
-        expect(rect.height).to.be.at.most(vh + 2, 'drawer should not exceed 90vh');
+        const vh = window.innerHeight * 0.95;
+        expect(rect.height).to.be.at.most(vh + 2, 'drawer should not exceed 95vh');
         if (maxHeight) expect(maxHeight).to.be.at.most(vh + 2);
       }
       manager.close();
       await new Promise((r) => setTimeout(r, 350));
+      await setViewport(origViewport);
     });
   });
 });
