@@ -3,13 +3,171 @@
   --cw-canvas-fr: 8fr;
 }
 
-/* Hide authored <div> children during the loading phase on desktop.
-   The real UI mounts inside a <section>; authored divs are not LCP content
-   (the H1 lives in the separate color-headline block) so hiding them is safe.
-   This prevents the wide-then-narrow visual shift while async init runs. */
+/* Milo reveals sections after async decoration; the skeleton must paint before then. */
+main > .section:has(> .color-wheel[data-shell-state="loading"]) {
+  display: block;
+}
+
+.color-wheel-loading {
+  display: grid;
+  gap: var(--spacing-300);
+  padding: 0 var(--spacing-300) var(--spacing-300);
+  max-width: var(--block-wd-max-width);
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.color-wheel-loading__shape {
+  min-width: 0;
+  height: 32px;
+  border-radius: var(--Corner-radius-corner-radius-100);
+  background-color: var(--Palette-gray-100);
+}
+
+.color-wheel-loading__topbar,
+.color-wheel-loading__footer,
+.color-wheel-loading__tabs,
+.color-wheel-loading__labels,
+.color-wheel-loading__harmonies {
+  display: flex;
+  gap: var(--spacing-100);
+}
+
+.color-wheel-loading__topbar > *,
+.color-wheel-loading__footer > * {
+  flex: 0 1 32px;
+}
+
+.color-wheel-loading__topbar > :nth-child(2) {
+  flex-basis: 96px;
+  height: 18px;
+  align-self: center;
+}
+
+.color-wheel-loading__topbar > :nth-child(5),
+.color-wheel-loading__footer > :nth-child(2) {
+  margin-inline-start: auto;
+}
+
+.color-wheel-loading__topbar > :nth-last-child(2),
+.color-wheel-loading__footer > :first-child,
+.color-wheel-loading__footer > :nth-last-child(3),
+.color-wheel-loading__footer > :nth-last-child(2) {
+  flex-basis: 184px;
+  border-radius: 100px;
+}
+
+.color-wheel-loading__sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-300);
+  min-width: 0;
+}
+
+.color-wheel-loading__tabs {
+  gap: var(--spacing-400);
+}
+
+.color-wheel-loading__tabs > * {
+  width: 20%;
+}
+
+.color-wheel-loading__wheel {
+  width: min(100%, 317px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  margin: var(--spacing-300) auto 0;
+}
+
+.color-wheel-loading__labels {
+  justify-content: space-between;
+}
+
+.color-wheel-loading__labels > * {
+  width: 40%;
+  height: 18px;
+  border-radius: 100px;
+}
+
+.color-wheel-loading__labels > :last-child {
+  width: 16%;
+}
+
+.color-wheel-loading__harmonies {
+  overflow: hidden;
+}
+
+.color-wheel-loading__harmonies > * {
+  flex: 0 0 11%;
+  height: 48px;
+}
+
+.color-wheel-loading__palette {
+  display: flex;
+  flex-direction: column;
+  height: 300px;
+  overflow: hidden;
+  border-radius: var(--Corner-radius-corner-radius-100);
+  gap: 1px;
+}
+
+.color-wheel-loading__palette > * {
+  flex: 1;
+  height: auto;
+  border-radius: 0;
+}
+
+@media (min-width: 600px) {
+  .color-wheel-loading {
+    padding: var(--spacing-400) var(--spacing-500);
+  }
+}
+
+@media (min-width: 888px) {
+  .color-wheel-loading {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .color-wheel-loading__sidebar {
+    grid-column: 1;
+  }
+
+  .color-wheel-loading__topbar {
+    grid-column: 1;
+  }
+
+  .color-wheel-loading__palette {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    height: 100%;
+    min-height: 600px;
+  }
+
+  .color-wheel-loading__footer {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (min-width: 1200px) {
-  .color-wheel > div {
-    display: none;
+  .color-wheel-loading {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    padding: var(--spacing-600);
+  }
+
+  .color-wheel-loading__sidebar {
+    grid-row: 1 / span 3;
+  }
+
+  .color-wheel-loading__topbar,
+  .color-wheel-loading__footer {
+    grid-column: 2;
+  }
+
+  .color-wheel-loading__palette {
+    grid-row: 2;
+    flex-direction: row;
+    height: 600px;
   }
 }
 
