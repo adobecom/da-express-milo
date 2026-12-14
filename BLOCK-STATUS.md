@@ -15,7 +15,7 @@ Every block in `express/code/blocks/` is **Active** unless it's listed below. Ch
 2. **Approve:** Get team approval for the status. For Deprecated, create a Jira ticket that lists every live page to update or delete.
 3. **Mark:** Add it to the table below with its ticket. For Deprecated, also add a row to the DA sheet `/consonant.json` (Block, Variant, Decision `Deprecated`, Documentation) and preview the sheet. Authors then see a "Deprecated" label on the block in preview.
 4. **Migrate:** Authors update or delete the pages listed in the ticket.
-5. **Remove:** Once no live pages use it, delete the code and its rows.
+5. **Remove:** Once no live pages use it, delete the code and its rows. Internal pages under `/docs/` and `/drafts/` don't count as live usage. Delete them along with the code: the block library page (`/docs/library/blocks/<block>`), the kitchen-sink page (`/docs/library/kitchen-sink/<block>`) and the Nala test pages (`/drafts/nala/blocks/<block>/`).
 
 ## Deprecated
 
@@ -25,9 +25,8 @@ Every block in `express/code/blocks/` is **Active** unless it's listed below. Ch
 | `quick-action-hub` | Remove instead of replacing | [DOTCOM-201141](https://jira.corp.adobe.com/browse/DOTCOM-201141), [DOTCOM-201435](https://jira.corp.adobe.com/browse/DOTCOM-201435) |
 | `page-list` | Remove instead of replacing | [DOTCOM-201435](https://jira.corp.adobe.com/browse/DOTCOM-201435) |
 | `hero-color` | `color-seo-hero`. Keep the code until remaining legacy color pages and staged default templates are migrated. | [DOTCOM-203483](https://jira.corp.adobe.com/browse/DOTCOM-203483) |
-| `tabs-ax` | None | [MWPW-213055](https://jira.corp.adobe.com/browse/MWPW-213055) |
-| `toggle-bar` | None | [MWPW-213055](https://jira.corp.adobe.com/browse/MWPW-213055) |
-| `split-action` | None | [MWPW-213055](https://jira.corp.adobe.com/browse/MWPW-213055) |
+| `tabs-ax` | None | [DOTCOM-205150](https://jira.corp.adobe.com/browse/DOTCOM-205150) |
+| `toggle-bar` | None | [DOTCOM-204451](https://jira.corp.adobe.com/browse/DOTCOM-204451) |
 | `promotion` | None. The code stays because it hides all authored instances. | |
 
 ## Maintenance
