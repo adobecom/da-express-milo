@@ -130,12 +130,9 @@ test.describe('Express Wayfinder Block test suite', () => {
 
     await test.step('Validate button click', async () => {
       await expect(wayfinder.borderlessVariantButton.nth(0)).toBeVisible();
-      const [newTab] = await Promise.all([
-        page.waitForEvent('popup'),
-        await wayfinder.borderlessVariantButton.nth(0).click(),
-      ]);
-      expect(newTab.url).not.toBe(testPage);
-      await newTab.close();
+      await expect(wayfinder.borderlessVariantButton.nth(0)).not.toHaveAttribute('target', '_blank');
+      await wayfinder.borderlessVariantButton.nth(0).click();
+      await expect(page).not.toHaveURL(testPage);
     });
   });
 
