@@ -122,6 +122,14 @@ To view examples of how to use Nala commands with various options, you can run
 npm run nala help
 ```
 
+For block readiness, navigate with `waitUntil: 'domcontentloaded'`, then assert the
+block's decoration status and rendered controls. Do not wait for global
+`networkidle`: unrelated background requests can prevent it even when the block
+is usable. The print-product-detail suites serve their checked-in HTML and local
+block code through Playwright routes, mocking the external product SDK store and
+analytics dispatch. Their fixture does not require a published DA page or live
+product data.
+
 #### ⚠️ Important Note
 - **Debug and UI Mode Caution**: When using `debug` or `ui` mode, it is recommended to run only a single test using annotations (e.g., `@test1`). Running multiple tests in these modes (e.g., `npm run nala stage mode=debug` or `mode=ui`) will launch a separate browser or debugger window for each test, which can quickly become resource-intensive and challenging to manage.
 

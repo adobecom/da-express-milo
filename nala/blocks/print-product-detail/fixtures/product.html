@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Print product test</title>
+    <link rel="stylesheet" href="/express/code/styles/styles.css">
+    <link rel="stylesheet" href="/express/code/blocks/print-product-detail/print-product-detail.css">
+    <script type="module">
+      const { setLibs } = await import('/express/code/scripts/utils.js');
+      const libs = setLibs('/libs');
+      const { setConfig } = await import(`${libs}/utils/utils.js`);
+      setConfig({
+        codeRoot: '/express/code',
+        locales: { '': { ietf: 'en-US' } },
+      });
+      const { default: decorate } = await import('/express/code/blocks/print-product-detail/print-product-detail.js');
+      const block = document.querySelector('.print-product-detail');
+      await decorate(block);
+      block.setAttribute('data-block-status', 'loaded');
+    </script>
+  </head>
+  <body>
+    <main>
+      <div class="section">
+        <div class="print-product-detail" data-block-status="loading">
+          <div><div>templateId</div><div>nala-business-card</div></div>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>
