@@ -1,11 +1,24 @@
 import { getMetadata } from '../../scripts/utils.js';
 
+const STYLES_TIMEOUT_MS = 2000;
+
 function waitForBlockStyles() {
-  const link = document.head.querySelector('link[rel="stylesheet"][href*="/blocks/wayfinder/wayfinder.css"]');
+  const link = document.head?.querySelector('link[rel="stylesheet"][href*="/blocks/wayfinder/wayfinder.css"]');
   if (!link || link.sheet) return Promise.resolve();
   return new Promise((resolve) => {
-    link.addEventListener('load', resolve, { once: true });
-    link.addEventListener('error', resolve, { once: true });
+    let settled = false;
+    let timer;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      link.removeEventListener('load', done);
+      link.removeEventListener('error', done);
+      resolve();
+    };
+    timer = setTimeout(done, STYLES_TIMEOUT_MS);
+    link.addEventListener('load', done, { once: true });
+    link.addEventListener('error', done, { once: true });
   });
 }
 
