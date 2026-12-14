@@ -142,8 +142,6 @@ https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/login-page/l
 https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/make-a-project/make-a-project
 https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/make-a-project/make-a-project-centered
 
-https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/page-list/page-list
-
 https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/playlist/playlist
 
 https://main--da-express-milo--adobecom.aem.live/drafts/nala/blocks/pricing-cards/pricing-cards
