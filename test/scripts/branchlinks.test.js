@@ -156,6 +156,67 @@ describe('branchlinks trackBranchParameteres', () => {
       expect(link.rel === 'nofollow').to.be.true;
     });
   });
+
+  describe('branchlinks event page Create Now links', () => {
+    let originalUrl;
+
+    beforeEach(() => {
+      originalUrl = window.location.href;
+      window.hlx = { experiment: null };
+    });
+
+    afterEach(() => {
+      window.history.replaceState(null, '', originalUrl);
+    });
+
+    ['', '/de', '/ca_fr'].forEach((locale) => {
+      ['flyer', 'poster'].forEach((task) => {
+        it(`adds event intent to Create Now on ${locale}/express/create/${task}/event`, async () => {
+          window.history.replaceState(null, '', `${locale}/express/create/${task}/event`);
+          const link = createTag('a', {
+            href: `https://adobesparkpost.app.link/test-create?source=hero${task === 'flyer' ? '&eventIntent=false' : ''}#editor`,
+          }, 'Create now');
+
+          await trackBranchParameters([link]);
+          const destination = new URL(link.href);
+
+          expect(destination.searchParams.getAll('eventIntent')).to.deep.equal(['true']);
+          expect(destination.searchParams.get('source')).to.equal('hero');
+          expect(destination.searchParams.get('locale')).to.equal('en-US');
+          expect(destination.hash).to.equal('#editor');
+        });
+      });
+    });
+
+    [
+      '/express/create/flyer',
+      '/express/create/poster/event/other',
+      '/de/express/create/flyer/event-other',
+    ].forEach((pathname) => {
+      it(`does not add event intent on ${pathname}`, async () => {
+        window.history.replaceState(null, '', pathname);
+        const link = createTag('a', { href: 'https://adobesparkpost.app.link/test-create' });
+
+        await trackBranchParameters([link]);
+
+        expect(new URL(link.href).searchParams.has('eventIntent')).to.be.false;
+      });
+    });
+
+    it('preserves tracking opt-outs and non-Branch destinations on event pages', async () => {
+      window.history.replaceState(null, '', '/express/create/flyer/event');
+      const optedOut = createTag('a', {
+        href: 'https://adobesparkpost.app.link/test-create?acomx-dno=y&source=hero',
+      });
+      const otherLink = createTag('a', { href: 'https://example.com/create?source=hero' });
+      const otherHref = otherLink.href;
+
+      await trackBranchParameters([optedOut, otherLink]);
+
+      expect(optedOut.href).to.equal('https://adobesparkpost.app.link/test-create?source=hero');
+      expect(otherLink.href).to.equal(otherHref);
+    });
+  });
   it('skips adding params for links with disable flag', () => {
     links.forEach((link, index) => {
       if (index === links.length - 1) {
