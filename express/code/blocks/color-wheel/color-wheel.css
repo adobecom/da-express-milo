@@ -3,8 +3,8 @@
   --cw-canvas-fr: 8fr;
 }
 
-/* Milo reveals sections after async decoration; the skeleton must paint before then. */
-main > .section:has(> .color-wheel[data-shell-state="loading"]) {
+/* Milo reveals sections after async decoration; keep the section visible across all shell states. */
+main > .section:has(> .color-wheel[data-shell-state]) {
   display: block;
 }
 

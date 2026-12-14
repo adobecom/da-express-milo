@@ -29,7 +29,7 @@ describe('color-wheel loading state', function loadingState() {
 
   before(async () => {
     styles = document.createElement('style');
-    styles.textContent = `main > .section { display: none; }
+    styles.textContent = `main > .section[data-status="decorated"] { display: none; }
       ${await readFile({ path: '../../../express/code/blocks/color-wheel/color-wheel.css' })}`;
     document.head.append(styles);
   });
@@ -40,6 +40,7 @@ describe('color-wheel loading state', function loadingState() {
     main = document.createElement('main');
     section = document.createElement('div');
     section.className = 'section';
+    section.dataset.status = 'decorated';
     headline = document.createElement('div');
     headline.className = 'color-headline tools';
     const heading = document.createElement('h1');
@@ -73,6 +74,7 @@ describe('color-wheel loading state', function loadingState() {
     await decorating;
 
     expect(block.dataset.shellState).to.equal('ready');
+    expect(getComputedStyle(section).display).to.equal('block');
     expect(block.getAttribute('aria-busy')).to.equal('false');
     expect(block.querySelector('.color-wheel-loading')).to.be.null;
     expect(block.querySelector('.ax-shell-slot--sidebar .color-headline')).to.equal(headline);
@@ -82,10 +84,13 @@ describe('color-wheel loading state', function loadingState() {
   it('removes the skeleton and clears busy state when initialization fails', async () => {
     const error = new Error('Initialization failed');
     sinon.stub(block, 'appendChild').throws(error);
+    expect(getComputedStyle(section).display).to.equal('none');
     const decorating = decorate(block);
     expect(block.querySelector('.color-wheel-loading')).to.exist;
+    expect(getComputedStyle(section).display).to.equal('block');
     await decorating;
     expect(block.dataset.shellState).to.equal('error');
+    expect(getComputedStyle(section).display).to.equal('block');
     expect(block.getAttribute('aria-busy')).to.equal('false');
     expect(block.querySelector('.color-wheel-loading')).to.be.null;
     expect(block.querySelector('.color-headline')).to.equal(headline);
