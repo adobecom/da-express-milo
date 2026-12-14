@@ -1,5 +1,4 @@
-// Losing version (B) of the resume builder A/B test (MWPW-207517). Kept so authors can
-// reference or rerun the old test pages; don't build new pages with it.
+// Losing version (B) of the resume builder A/B test (MWPW-207517).
 import {
   setLibs,
   getIconElementDeprecated,
