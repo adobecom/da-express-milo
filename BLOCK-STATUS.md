@@ -25,8 +25,8 @@ Every block in `express/code/blocks/` is **Active** unless it's listed below. Ch
 | `quick-action-hub` | Remove instead of replacing | [DOTCOM-201141](https://jira.corp.adobe.com/browse/DOTCOM-201141), [DOTCOM-201435](https://jira.corp.adobe.com/browse/DOTCOM-201435) |
 | `page-list` | Remove instead of replacing | [DOTCOM-201435](https://jira.corp.adobe.com/browse/DOTCOM-201435) |
 | `hero-color` | `color-seo-hero`. Keep the code until remaining legacy color pages and staged default templates are migrated. | [DOTCOM-203483](https://jira.corp.adobe.com/browse/DOTCOM-203483) |
-| `tabs-ax` | None | [DOTCOM-205150](https://jira.corp.adobe.com/browse/DOTCOM-205150), [MWPW-220029](https://jira.corp.adobe.com/browse/MWPW-220029) |
-| `toggle-bar` | None | [DOTCOM-204451](https://jira.corp.adobe.com/browse/DOTCOM-204451), [MWPW-220030](https://jira.corp.adobe.com/browse/MWPW-220030) |
+| `tabs-ax` | None | [DOTCOM-205150](https://jira.corp.adobe.com/browse/DOTCOM-205150) |
+| `toggle-bar` | None | [DOTCOM-204451](https://jira.corp.adobe.com/browse/DOTCOM-204451) |
 | `promotion` | None. The code stays because it hides all authored instances. | |
 
 ## Maintenance
