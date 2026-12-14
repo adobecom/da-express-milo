@@ -26,6 +26,9 @@ describe('color-wheel loading state', function loadingState() {
   let block;
   let headline;
   let styles;
+  let showLoadingScreen;
+  let clearLoadingTimer;
+  const loadingTimer = 217292;
 
   before(async () => {
     styles = document.createElement('style');
@@ -52,6 +55,13 @@ describe('color-wheel loading state', function loadingState() {
     section.append(headline, block);
     main.append(section);
     document.body.append(main);
+    showLoadingScreen = null;
+    sinon.stub(window, 'setTimeout').callThrough()
+      .withArgs(sinon.match.func, 120).callsFake((callback) => {
+        showLoadingScreen = callback;
+        return loadingTimer;
+      });
+    clearLoadingTimer = sinon.spy(window, 'clearTimeout');
   });
 
   afterEach(() => {
@@ -59,9 +69,30 @@ describe('color-wheel loading state', function loadingState() {
     sinon.restore();
   });
 
-  it('shows a decorative skeleton synchronously and preserves the authored heading on success', async () => {
+  it('skips the skeleton when initialization finishes before the delay', async () => {
+    const decorating = decorate(block);
+    expect(getComputedStyle(section).display).to.equal('block');
+    expect(headline.parentElement).to.equal(section);
+    expect(block.getAttribute('aria-busy')).to.equal('true');
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+    expect(showLoadingScreen).to.be.a('function');
+
+    await decorating;
+
+    expect(clearLoadingTimer.calledWith(loadingTimer)).to.be.true;
+    expect(block.dataset.shellState).to.equal('ready');
+    expect(block.getAttribute('aria-busy')).to.equal('false');
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+    expect(block.querySelector('.ax-shell-slot--sidebar .color-headline')).to.equal(headline);
+    expect(block.querySelector(':scope > section').hidden).to.be.false;
+  });
+
+  it('shows a decorative skeleton after the delay and preserves the authored heading on success', async () => {
     expect(getComputedStyle(section).display).to.equal('none');
     const decorating = decorate(block);
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+    expect(headline.parentElement).to.equal(section);
+    showLoadingScreen();
     const skeleton = block.querySelector('.color-wheel-loading');
     expect(skeleton).to.exist;
     expect(getComputedStyle(section).display).to.equal('block');
@@ -73,6 +104,7 @@ describe('color-wheel loading state', function loadingState() {
 
     await decorating;
 
+    expect(clearLoadingTimer.calledWith(loadingTimer)).to.be.true;
     expect(block.dataset.shellState).to.equal('ready');
     expect(getComputedStyle(section).display).to.equal('block');
     expect(block.getAttribute('aria-busy')).to.equal('false');
@@ -81,14 +113,69 @@ describe('color-wheel loading state', function loadingState() {
     expect(block.querySelector(':scope > section').hidden).to.be.false;
   });
 
+  it('keeps a headline authored inside the block visible before the loading delay', async () => {
+    block.prepend(headline);
+    const decorating = decorate(block);
+    expect(headline.parentElement).to.equal(block);
+    expect(headline.isConnected).to.be.true;
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+
+    await decorating;
+
+    expect(block.dataset.shellState).to.equal('ready');
+    expect(block.querySelector('.ax-shell-slot--sidebar .color-headline')).to.equal(headline);
+  });
+
   it('removes the skeleton and clears busy state when initialization fails', async () => {
     const error = new Error('Initialization failed');
     sinon.stub(block, 'appendChild').throws(error);
     expect(getComputedStyle(section).display).to.equal('none');
     const decorating = decorate(block);
+    showLoadingScreen();
     expect(block.querySelector('.color-wheel-loading')).to.exist;
     expect(getComputedStyle(section).display).to.equal('block');
     await decorating;
+    expect(clearLoadingTimer.calledWith(loadingTimer)).to.be.true;
+    expect(block.dataset.shellState).to.equal('error');
+    expect(getComputedStyle(section).display).to.equal('block');
+    expect(block.getAttribute('aria-busy')).to.equal('false');
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+    expect(block.querySelector('.color-headline')).to.equal(headline);
+    expect(block.querySelector('.color-wheel-error')).to.exist;
+  });
+
+  it('keeps the unfinished tool attached when the loading timer fires during initialization', async () => {
+    const { appendChild } = block;
+    let toolSection;
+    sinon.stub(block, 'appendChild').callsFake((node) => {
+      toolSection = appendChild.call(block, node);
+      expect(toolSection.hidden).to.be.true;
+      expect(headline.parentElement).to.equal(section);
+      showLoadingScreen();
+      expect(toolSection.parentElement).to.equal(block);
+      expect(block.querySelector('.color-wheel-loading')).to.exist;
+      return toolSection;
+    });
+
+    await decorate(block);
+
+    expect(clearLoadingTimer.calledWith(loadingTimer)).to.be.true;
+    expect(block.dataset.shellState).to.equal('ready');
+    expect(toolSection.parentElement).to.equal(block);
+    expect(toolSection.hidden).to.be.false;
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+    expect(block.querySelector('.ax-shell-slot--sidebar .color-headline')).to.equal(headline);
+  });
+
+  it('cancels the loading timer when initialization fails before the delay', async () => {
+    sinon.stub(block, 'appendChild').throws(new Error('Initialization failed'));
+    const decorating = decorate(block);
+    expect(headline.parentElement).to.equal(section);
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+
+    await decorating;
+
+    expect(clearLoadingTimer.calledWith(loadingTimer)).to.be.true;
     expect(block.dataset.shellState).to.equal('error');
     expect(getComputedStyle(section).display).to.equal('block');
     expect(block.getAttribute('aria-busy')).to.equal('false');

@@ -1013,12 +1013,17 @@ export default async function decorate(block) {
     // Save before clearing — adoptHeadline uses document.querySelector and would lose it otherwise
     const headline = document.querySelector('.color-headline.tools');
     block.className = 'color-wheel';
-    const loadingScreen = createLoadingScreen();
-    if (headline) loadingScreen.sidebar.prepend(headline);
-    block.replaceChildren(loadingScreen.element);
-    adoptHeadline(block, { slots: { sidebar: loadingScreen.sidebar } });
+    block.replaceChildren();
+    if (headline && !headline.isConnected) block.append(headline);
     block.setAttribute('aria-busy', 'true');
     block.dataset.shellState = 'loading';
+    let loadingScreen;
+    const loadingTimer = setTimeout(() => {
+      loadingScreen = createLoadingScreen();
+      if (headline) loadingScreen.sidebar.prepend(headline);
+      block.append(loadingScreen.element);
+      adoptHeadline(block, { slots: { sidebar: loadingScreen.sidebar } });
+    }, 120);
 
     // Capture any file dropped while createImageExtractComponent's window handlers are not yet
     // ready, so it can be replayed once buildTabs resolves. Only active when block is in viewport.
@@ -1413,7 +1418,8 @@ export default async function decorate(block) {
       if (headline) block.append(headline);
       block.append(createTag('p', { class: 'color-wheel-error' }, 'Failed to load Color Wheel.'));
     } finally {
-      loadingScreen.element.remove();
+      clearTimeout(loadingTimer);
+      loadingScreen?.element.remove();
       block.setAttribute('aria-busy', 'false');
       window.removeEventListener('dragover', earlyPreventFileDrop);
       window.removeEventListener('drop', earlyPreventFileDrop);
