@@ -98,6 +98,11 @@ export default async function decorate(block) {
       if (shouldDisable) submit.setAttribute('aria-disabled', 'true');
       else submit.removeAttribute('aria-disabled');
     };
+    // aria-disabled does not block activation; cancel the click while disabled.
+    submit.addEventListener('click', (event) => {
+      if (submit.getAttribute('aria-disabled') !== 'true') return;
+      event.preventDefault();
+    }, true);
     // Countdown timer to auto-submit
     const countdown = (bool) => {
       if (bool) {
