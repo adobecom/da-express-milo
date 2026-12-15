@@ -96,6 +96,21 @@ describe('createColorInput', () => {
     expect(document.querySelector('color-edit')).to.not.exist;
   });
 
+  it('gives the swatch button a distinct localized aria-label from the HEX input', () => {
+    const colorInput = mountInput({
+      label: 'Foreground color',
+      colorEditStrings: { editColorAria: 'Modifier la couleur' },
+    });
+    const labelEl = colorInput.element.querySelector('label');
+    const swatch = colorInput.element.querySelector('button');
+    const input = colorInput.element.querySelector('input');
+
+    expect(labelEl.getAttribute('for')).to.equal(input.id);
+    expect(labelEl.textContent).to.equal('Foreground color');
+    expect(swatch.getAttribute('aria-label')).to.equal('Modifier la couleur: Foreground color');
+    expect(swatch.getAttribute('aria-label')).to.not.equal(labelEl.textContent);
+  });
+
   [
     ['abc', '#AABBCC'],
     ['#AbC', '#AABBCC'],

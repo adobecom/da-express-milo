@@ -10,6 +10,7 @@ import {
   normalizeHex,
 } from '../../../../scripts/color-shared/utils/utilities.js';
 import { createColorEditAdapter } from '../../../../scripts/color-shared/adapters/litComponentAdapters.js';
+import { DEFAULT_PLACEHOLDERS as COLOR_EDIT_DEFAULTS } from '../../../../scripts/color-shared/i18n/loadColorEditPlaceholders.js';
 
 function labelToId(labelText) {
   return `color-input-${labelText.toLowerCase().replaceAll(/\s+/g, '-').replaceAll(/[^a-z0-9-]/g, '')}`;
@@ -79,12 +80,14 @@ export function createColorInput(config) {
   }
 
   const field = createTag('div', { class: 'ax-color-input__field' });
+  const editColorLabel = colorEditStrings?.editColorAria || COLOR_EDIT_DEFAULTS.editColorAria;
+  const fieldLabel = label || ariaLabel;
 
   const swatch = createTag('button', {
     type: 'button',
     class: 'ax-color-input__swatch',
     style: `background: ${value}`,
-    'aria-label': label || ariaLabel,
+    'aria-label': `${editColorLabel}: ${fieldLabel}`,
     'aria-haspopup': 'dialog',
     'aria-expanded': 'false',
   });
