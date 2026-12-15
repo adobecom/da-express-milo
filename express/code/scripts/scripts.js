@@ -623,6 +623,16 @@ function needsContentReplace(main) {
   return hashLinkToMetadata || CONTENT_REPLACE_MARKERS.test(main.innerHTML);
 }
 
+// Milo's loadArea rejects when an ad blocker blocks its delayed.js; Express's post-load setup
+// (Google login, express-delayed.js, etc.) must still run.
+export async function loadAreaSafely(loadArea) {
+  try {
+    await loadArea();
+  } catch (error) {
+    window.lana?.log(`loadArea failed: ${error?.message || error}`, { tags: 'scripts, loadArea', severity: 'error' });
+  }
+}
+
 async function loadPage() {
   const {
     loadArea,
@@ -704,7 +714,7 @@ async function loadPage() {
     icon.dataset.svgInjected = 'true';
   });
 
-  await loadArea();
+  await loadAreaSafely(loadArea);
   stopFixedTopOffsetTracking?.();
   stopFixedTopOffsetTracking = await trackFixedTopOffset(config);
 
