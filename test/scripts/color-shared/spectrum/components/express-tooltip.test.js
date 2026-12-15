@@ -119,7 +119,10 @@ describe('Express tooltip anchoring', () => {
     expect(tip.element.isConnected).to.equal(false);
   });
 
-  it('opens non-button help on keyboard focus on touch devices without breaking tap toggling', async () => {
+  it('opens non-button help on keyboard focus on touch devices without breaking tap toggling', async function touchKeyboardToggle() {
+    // Several real mouse/keyboard round-trips plus three anchor waits; the
+    // default 2000ms is too tight on CI runners.
+    this.timeout(10000);
     const matchMedia = window.matchMedia.bind(window);
     sinon.stub(window, 'matchMedia').callsFake((query) => (
       query === '(hover: none)' ? { matches: true, media: query } : matchMedia(query)
