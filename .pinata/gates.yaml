@@ -102,6 +102,20 @@ gates:
     blocking: true
     failure_route: repair_loop
 
+  # Advisory: photographs the page the change touches. preview.yaml's
+  # surfaces pick the page; a change no surface covers is skipped.
+  visual:
+    template: visual
+    name: Visual evidence (Express pages)
+    breakpoints: [1280, 390]
+    on_missing_target: skip
+    criteria: >-
+      The changed block renders without layout breakage or overlap at each
+      breakpoint, and its neighbours are not regressed.
+    require_human: false
+    blocking: false
+    explore: true
+
   # Keep the independent merge gate last so it reviews the code together with
   # the results of every deterministic gate.
   adversary:
