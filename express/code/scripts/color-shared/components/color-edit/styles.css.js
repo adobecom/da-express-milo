@@ -34,6 +34,8 @@ export const style = css`
         position: fixed;
         inset: 0;
         z-index: 100;
+        overflow-x: hidden;
+        overscroll-behavior-x: none;
         background: var(--Alias-overlay-curtain);
         backdrop-filter: blur(10px);
         opacity: 0;
@@ -52,7 +54,10 @@ export const style = css`
         left: 0;
         right: 0;
         max-height: 90dvh;
+        overflow-x: hidden;
         overflow-y: auto;
+        overscroll-behavior-x: none;
+        touch-action: pan-y;
         background: var(--color-white);
         border-radius: var(--Corner-radius-corner-radius-200) var(--Corner-radius-corner-radius-200) 0 0;
         transform: translateY(100%);
