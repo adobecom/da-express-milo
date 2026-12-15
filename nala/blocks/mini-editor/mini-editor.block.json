@@ -1,0 +1,21 @@
+{
+  "block": "mini-editor",
+  "variants": [{
+    "tcid": "0",
+    "name": "@mini-editor-default",
+    "selector": "main .mini-editor",
+    "path": "/drafts/nala/blocks/mini-editor",
+    "tags": ["@mini-editor", "@express"],
+    "data": {
+      "heading": "Mini editor test page",
+      "blockHeading": "Create a quote card",
+      "cta": { "text": "Design with your quote", "href": "#design-destination" },
+      "quotes": [
+        { "quote": "Make room for a little creativity.", "author": "Nala author one" },
+        { "quote": "Small steps can inspire new ideas.", "author": "Nala author two" },
+        { "quote": "Share a kind word today.", "author": "Nala author three" }
+      ],
+      "backgrounds": ["Background one", "Background two", "Background three"]
+    }
+  }]
+}
