@@ -98,10 +98,9 @@ describe('createColorInput', () => {
 
   [
     ['abc', '#AABBCC'],
-    ['#AbCd', '#00ABCD'],
-    ['abcde', '#0ABCDE'],
+    ['#AbC', '#AABBCC'],
     ['abcdef', '#ABCDEF'],
-    ['  ##12ab34  ', '#12AB34'],
+    ['  #12ab34  ', '#12AB34'],
   ].forEach(([value, expected]) => {
     it(`commits ${JSON.stringify(value)} as ${expected} on Enter, only once`, () => {
       const onInput = sinon.spy();
@@ -128,29 +127,37 @@ describe('createColorInput', () => {
     const onChange = sinon.spy();
     const colorInput = mountInput({ onChange });
     const input = colorInput.element.querySelector('input');
-    input.value = '#12345';
+    input.value = '#123456';
     input.dispatchEvent(new Event('blur'));
-    expect(onChange.calledOnceWithExactly({ value: '#012345' })).to.be.true;
+    expect(onChange.calledOnceWithExactly({ value: '#123456' })).to.be.true;
     input.value = 'abc';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(input.value).to.equal('#012345');
+    expect(input.value).to.equal('#123456');
     expect(onChange.calledOnce).to.be.true;
   });
 
-  ['', '#12', '#1234567', '#12gh56'].forEach((value) => {
-    it(`marks ${JSON.stringify(value)} invalid without changing the color`, () => {
+  ['', '#12', '#1234', '#12345', '##123456', '#1234567', '#12gh56'].forEach((value) => {
+    it(`marks ${JSON.stringify(value)} invalid on Enter and reverts on blur without native reportValidity`, () => {
       const onInput = sinon.spy();
       const onChange = sinon.spy();
       const colorInput = mountInput({ onInput, onChange });
       const input = colorInput.element.querySelector('input');
+      const reportValiditySpy = sinon.spy(input, 'reportValidity');
       input.value = value;
-      input.dispatchEvent(new Event('blur'));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
       expect(input.getAttribute('aria-invalid')).to.equal('true');
-      expect(input.checkValidity()).to.be.false;
+      expect(reportValiditySpy.called).to.be.false;
       expect(colorInput.element.querySelector('button').style.backgroundColor).to.equal('rgb(255, 255, 255)');
       expect(onInput.called || onChange.called).to.be.false;
 
+      input.dispatchEvent(new Event('blur'));
+      expect(input.value).to.equal('#FFFFFF');
+      expect(input.hasAttribute('aria-invalid')).to.be.false;
+
+      input.value = value;
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(input.getAttribute('aria-invalid')).to.equal('true');
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       expect(input.value).to.equal('#FFFFFF');
       expect(input.hasAttribute('aria-invalid')).to.be.false;

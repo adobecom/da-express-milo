@@ -95,8 +95,6 @@ export function createColorInput(config) {
     name: inputId,
     class: 'ax-color-input__input',
     value,
-    required: '',
-    pattern: '\\s*#*[0-9a-fA-F]{3,6}\\s*',
     autocomplete: 'off',
     spellcheck: 'false',
     ...(label ? {} : { 'aria-label': ariaLabel }),
@@ -174,12 +172,14 @@ export function createColorInput(config) {
     activeColorEditAdapter.setSelectedIndex(selectedIndex);
   }
 
-  function commitTextValue({ report = false } = {}) {
-    const raw = input.value.trim().replace(/^#+/, '');
-    const hex = normalizeHex(/^[0-9a-f]{4,5}$/i.test(raw) ? raw.padStart(6, '0') : raw);
+  function commitTextValue({ revertOnInvalid = false } = {}) {
+    const hex = normalizeHex(input.value);
     if (!hex) {
-      input.setAttribute('aria-invalid', 'true');
-      if (report) input.reportValidity();
+      if (revertOnInvalid) {
+        syncEditorHexValue(lastValidHex);
+      } else {
+        input.setAttribute('aria-invalid', 'true');
+      }
       return;
     }
 
@@ -385,12 +385,12 @@ export function createColorInput(config) {
     closeActiveColorInputExcept(controllerRef);
     closeEditor({ restoreFocus: false });
   }, { signal });
-  input.addEventListener('blur', () => commitTextValue(), { signal });
+  input.addEventListener('blur', () => commitTextValue({ revertOnInvalid: true }), { signal });
   input.addEventListener('input', () => input.removeAttribute('aria-invalid'), { signal });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      commitTextValue({ report: true });
+      commitTextValue();
     } else if (e.key === 'Escape') {
       syncEditorHexValue(lastValidHex);
     }
