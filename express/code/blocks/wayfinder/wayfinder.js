@@ -1,28 +1,6 @@
 import { getMetadata } from '../../scripts/utils.js';
 
-const STYLES_TIMEOUT_MS = 2000;
-
-function waitForBlockStyles() {
-  const link = document.head?.querySelector('link[rel="stylesheet"][href*="/blocks/wayfinder/wayfinder.css"]');
-  if (!link || link.sheet) return Promise.resolve();
-  return new Promise((resolve) => {
-    let settled = false;
-    let timer;
-    const done = () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      link.removeEventListener('load', done);
-      link.removeEventListener('error', done);
-      resolve();
-    };
-    timer = setTimeout(done, STYLES_TIMEOUT_MS);
-    link.addEventListener('load', done, { once: true });
-    link.addEventListener('error', done, { once: true });
-  });
-}
-
-export default async function decorate(el) {
+export default function decorate(el) {
   // metadata-triggered variant: only decorate when the page opts in via the
   // 'enable-wayfinder-promo' metadata; otherwise remove the block entirely.
   if (el.classList.contains('metadata-triggered')) {
@@ -53,10 +31,9 @@ export default async function decorate(el) {
   rows[1].classList.add('cta-row');
   rows[1].setAttribute('role', 'group');
   rows[1].setAttribute('aria-label', firstRowContent);
-  // adding .button before block CSS applies flashes the global (blue) button style
-  await waitForBlockStyles();
+
   rows[1].querySelectorAll('a').forEach((a) => {
-    a.classList.add('button');
+    a.classList.add('wayfinder-cta');
     a.setAttribute('role', 'button');
   });
 }

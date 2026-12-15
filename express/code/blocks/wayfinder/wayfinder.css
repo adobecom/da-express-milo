@@ -54,18 +54,36 @@ main .wayfinder h1, main .wayfinder h2, main .wayfinder h3, main .wayfinder h4, 
     border: 2px solid var(--color-white);
 }
 
-.wayfinder .cta-row .button {
+.wayfinder .cta-row a.wayfinder-cta:any-link {
+    text-decoration: none;
+    border-radius: 18px;
+    padding: 5px 1.2em var(--spacing-80);
+    text-align: center;
+    font-size: var(--body-font-size-s);
+    font-style: normal;
+    font-weight: 600;
+    line-height: var(--body-line-height);
+    cursor: pointer;
+    transition: background-color 0.3s, color 0.3s, border 0.3s;
+    border-width: var(--spacing-50);
+    border-style: solid;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: inline-block;
+    min-height: initial;
     height: fit-content;
     margin-block: var(--spacing-100);
     margin-inline: var(--spacing-100);
+    color: var(--color-white);
     background-color: var(--color-black);
     border-color: var(--color-black);
 }
 
-.wayfinder.dark .cta-row .button {
+.wayfinder.dark .cta-row a.wayfinder-cta:any-link {
     color: var(--color-white);
     border-color: var(--color-white);
 }
+
 .wayfinder .text-row > div {
   padding: var(--spacing-200);
 }
@@ -80,29 +98,46 @@ main .wayfinder h1, main .wayfinder h2, main .wayfinder h3, main .wayfinder h4, 
   font-weight: unset;
 }
 
-.wayfinder .cta-row strong .button {
+.wayfinder .cta-row strong a.wayfinder-cta:any-link {
     background-color: var(--color-info-accent);
     color: var(--color-white);
     border: none;
     padding-block: var(--spacing-100);
 }
 
-.wayfinder .cta-row em .button {
+.wayfinder .cta-row em a.wayfinder-cta:any-link {
     background-color: transparent;
     color: var(--color-black);
 }
-.wayfinder .cta-row em .button:hover {
-  color: var(--color-white);
-}
 
-.wayfinder .cta-row em strong .button {
-    background-color: none;
+.wayfinder .cta-row em strong a.wayfinder-cta:any-link {
+    background-color: transparent;
     border: none;
     text-underline-offset: 5px;
     margin-inline: var(--spacing-0);
     text-decoration: underline;
     padding-inline: var(--spacing-100);
     margin-block-start: 11px;
+}
+
+.wayfinder .cta-row a.wayfinder-cta:any-link:hover {
+    background-color: var(--color-info-accent-hover);
+    border-color: var(--color-info-accent-hover);
+}
+
+.wayfinder .cta-row a.wayfinder-cta:any-link:active {
+    background-color: var(--color-info-accent-down);
+    border-color: var(--color-info-accent-down);
+}
+
+.wayfinder .cta-row a.wayfinder-cta:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--color-white),
+      0 0 0 4px var(--color-info-accent-hover);
+}
+
+.wayfinder .cta-row em a.wayfinder-cta:any-link:hover {
+  color: var(--color-white);
 }
 
 .wayfinder .cta-row {
