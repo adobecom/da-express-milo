@@ -5,9 +5,7 @@
   "version": "1.0.0",
   "description": "Website foundation technology.",
   "scripts": {
-    "up": "aem up",
     "up:color": "aem up --url https://main--express-color--adobecom.aem.page",
-    "up:color-search": "node scripts/color-search-proxy.js",
     "up:print": "aem up --url https://main--express-print--adobecom.aem.page",
     "lint:css-vars": "node scripts/lint-css-vars.js",
     "lint:css-vars:fix": "node scripts/lint-css-vars.js --fix",
@@ -36,7 +34,6 @@
   },
   "homepage": "https://github.com/adobecom/college#readme",
   "devDependencies": {
-    "@adobe/helix-cli": "14.26.0",
     "@axe-core/playwright": "^4.10.1",
     "@babel/core": "7.24.7",
     "@babel/eslint-parser": "7.17.0",

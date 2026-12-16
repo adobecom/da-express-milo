@@ -139,7 +139,21 @@ async function fetchAndRenderTemplatesFromTaas(taasQuery, props, options = {}) {
     return { templates: null };
   }
 
-  if (props) props.start = getNextTemplateStart(res);
+  // eslint-disable-next-line no-underscore-dangle
+  if ('_links' in res && res._links?.next?.href) {
+    // eslint-disable-next-line no-underscore-dangle
+    const nextHref = res._links.next.href;
+    const isFullUrl = nextHref.startsWith('http');
+    const queryString = isFullUrl ? new URL(nextHref).search : nextHref;
+    const params = new URLSearchParams(queryString);
+    const startParam = params.get('start');
+
+    if (startParam && props) {
+      props.start = startParam.split(',').join(',');
+    }
+  } else if (props) {
+    props.start = '';
+  }
 
   const filteredItems = res.items.filter((item) => isValidTemplateTaas(item));
   const templates = await Promise.all(

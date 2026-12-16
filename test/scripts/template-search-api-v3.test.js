@@ -70,10 +70,10 @@ describe('Color template search', () => {
     Object.assign(props, getColorTemplateSearchOptions(props.q));
     await fetchTemplates(props);
     const url = new URL(fetchStub.firstCall.args[0]);
-    expect(url.origin).to.equal('http://127.0.0.1:3002');
-    expect(url.pathname).to.equal('/v3/content');
+    expect(url.origin).to.equal('https://www.adobe.com');
+    expect(url.pathname).to.equal('/express-search-api-v3');
     const params = url.searchParams;
-    expect(params.has('ax-env')).to.be.false;
+    expect(params.get('ax-env')).to.equal('stage');
     expect(params.get('color')).to.equal('8b0000');
     expect(params.get('q')).to.equal('Dark Red');
     expect(params.get('queryType')).to.equal('search');

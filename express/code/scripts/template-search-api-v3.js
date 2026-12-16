@@ -253,14 +253,10 @@ async function fetchSearchUrl({
   const qParam = q && q !== '{{q}}' ? `&q=${q}` : '';
   const colorHex = typeof color === 'string' ? color.replace(/^#/, '') : '';
   const colorParam = /^[0-9a-f]{6}$/i.test(colorHex) ? `&color=${colorHex.toLowerCase()}` : '';
-  const localColorSearch = Boolean(colorParam)
-    && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
-  const base = localColorSearch
-    ? 'http://127.0.0.1:3002/v3/content'
-    : 'https://www.adobe.com/express-search-api-v3';
+  const base = 'https://www.adobe.com/express-search-api-v3';
   const timeout = colorParam ? 15000 : 0;
   // workaround to prevent akamai prod cache pollution causing cors issues in aem envs
-  const envParam = localColorSearch || new URL(base).host === window.location.host ? '' : '&ax-env=stage';
+  const envParam = new URL(base).host === window.location.host ? '' : '&ax-env=stage';
   const url = encodeURI(
     `${base}?${collectionIdParam}${queryParam}${qParam}${colorParam}${limitParam}${startParam}${sortParam}${filterStr}${envParam}`,
   );
