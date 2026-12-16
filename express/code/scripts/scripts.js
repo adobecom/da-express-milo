@@ -412,16 +412,35 @@ const FAST_HERO_BLOCKS = new Set(['grid-marquee']);
 }());
 
 // LCP image decoration
-const eagerLoad = (img) => {
+const eagerLoad = (img, isLCP = false) => {
   img?.setAttribute('loading', 'eager');
-  img?.setAttribute('fetchpriority', 'high');
+  if (isLCP) img?.setAttribute('fetchpriority', 'high');
 };
 
-function preloadLCPImage(img) {
-  // Build a preload that mirrors the <picture> responsive sources when available.
-  // currentSrc is empty at module-evaluation time (before layout), so we extract
-  // the best candidate from <source> srcset or fall back to img.src.
-  const picture = img?.closest('picture');
+function isDecorativeLCPCandidate(img) {
+  if (img.closest('.section-metadata, .background')) return true;
+  // Before grid-marquee decorates (or renderCritical runs), row 1 in legacy mode
+  // (where row 0 contains the h1) is the background image row.
+  const gridMarquee = img.closest('.grid-marquee');
+  if (gridMarquee) {
+    const rows = gridMarquee.querySelectorAll(':scope > div');
+    if (rows[0]?.querySelector('h1') && rows[1]?.contains(img)) return true;
+  }
+  return false;
+}
+
+export function findLCPImage(images) {
+  const list = [...images];
+  if (!list.length) return null;
+  return list.find((img) => !isDecorativeLCPCandidate(img)) || list[0];
+}
+
+export function preloadLCPImage(img) {
+  if (!img) return;
+  // Build a preload that mirrors the matching <picture> responsive source when available.
+  // currentSrc is empty at module-evaluation time (before layout), so we pick the first
+  // <source> matching the current viewport or fall back to img.src.
+  const picture = img.closest('picture');
   const link = document.createElement('link');
   link.rel = 'preload';
   link.as = 'image';
@@ -429,12 +448,13 @@ function preloadLCPImage(img) {
 
   if (picture) {
     const sources = [...picture.querySelectorAll('source')];
-    if (sources.length) {
-      // Use imagesrcset/imagesizes so the browser picks the right variant
-      link.type = sources[0].type || '';
-      link.imageSrcset = sources[0].srcset || '';
-      if (sources[0].sizes) link.imageSizes = sources[0].sizes;
-      if (sources[0].media) link.media = sources[0].media;
+    const matched = sources.find((s) => s.srcset
+      && (!s.media || window.matchMedia?.(s.media).matches));
+    if (matched) {
+      link.type = matched.type || '';
+      link.imageSrcset = matched.srcset;
+      if (matched.sizes) link.imageSizes = matched.sizes;
+      if (matched.media) link.media = matched.media;
     } else {
       link.href = img.src;
     }
@@ -452,25 +472,26 @@ function preloadLCPImage(img) {
   }
 }
 
-(function decorateLCPImage() {
-  const firstSection = document.querySelector('body > main > div:nth-child(1)');
+export function decorateLCPImage(root = document) {
+  const firstSection = root.querySelector('body > main > div:nth-child(1)');
   if (!firstSection) return;
 
   const images = firstSection.querySelectorAll('img');
   if (images.length > 0) {
-    images.forEach(eagerLoad);
-    preloadLCPImage(images[0]);
+    const lcpImg = findLCPImage(images);
+    images.forEach((img) => eagerLoad(img, img === lcpImg));
+    preloadLCPImage(lcpImg);
   } else {
-    const lcpImg = document.querySelector('img');
+    const lcpImg = root.querySelector('img');
     if (lcpImg) {
-      eagerLoad(lcpImg);
+      eagerLoad(lcpImg, true);
       preloadLCPImage(lcpImg);
     }
   }
-}());
+}
+decorateLCPImage();
 
 let fragmentLcpPreloaded = false;
-// eslint-disable-next-line import/prefer-default-export
 export function decorateAreaWithLCP(area = document, options = {}) {
   const { fragmentLink } = options;
   if (fragmentLink && !fragmentLcpPreloaded) {
@@ -479,8 +500,9 @@ export function decorateAreaWithLCP(area = document, options = {}) {
       const section = area.querySelector('body > div') || area;
       const images = section.querySelectorAll('img');
       if (images.length) {
-        images.forEach(eagerLoad);
-        preloadLCPImage(images[0]);
+        const lcpImg = findLCPImage(images);
+        images.forEach((img) => eagerLoad(img, img === lcpImg));
+        preloadLCPImage(lcpImg);
         fragmentLcpPreloaded = true;
       }
     }

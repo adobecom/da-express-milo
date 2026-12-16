@@ -1,190 +1,199 @@
 import { expect } from '@esm-bundle/chai';
+import sinon from 'sinon';
 
-const { decorateAreaWithLCP } = await import('../../express/code/scripts/scripts.js');
+const {
+  decorateAreaWithLCP,
+  decorateLCPImage,
+  findLCPImage,
+  preloadLCPImage,
+} = await import('../../express/code/scripts/scripts.js');
 
 describe('LCP Image Optimization', () => {
+  const getPreloadLinks = () => [...document.head.querySelectorAll('link[rel="preload"][as="image"]')];
+
   beforeEach(() => {
-    // Clean up DOM before each test
     document.body.innerHTML = '<main><div></div></main>';
-    document.head.querySelectorAll('link[rel="preload"]').forEach((link) => link.remove());
+    getPreloadLinks().forEach((link) => link.remove());
   });
 
   afterEach(() => {
-    // Clean up after each test
+    sinon.restore();
     document.body.innerHTML = '';
-    document.head.querySelectorAll('link[rel="preload"]').forEach((link) => link.remove());
+    getPreloadLinks().forEach((link) => link.remove());
   });
 
-  it('should set loading="eager" and fetchpriority="high" on first section images', () => {
-    // Setup: Create first section with images
+  it('sets loading="eager" on all first-section images and fetchpriority="high" only on the LCP image', () => {
     const firstSection = document.querySelector('main > div');
     firstSection.innerHTML = `
       <picture>
-        <img src="/test1.jpg" alt="Test 1" loading="lazy">
+        <img src="http://localhost:2000/test1.jpg" alt="Test 1" loading="lazy">
       </picture>
       <picture>
-        <img src="/test2.jpg" alt="Test 2" loading="lazy">
+        <img src="http://localhost:2000/test2.jpg" alt="Test 2" loading="lazy">
       </picture>
     `;
 
-    // Execute the eagerLoad function (extracted from scripts.js)
-    const eagerLoad = (img) => {
-      img?.setAttribute('loading', 'eager');
-      img?.setAttribute('fetchpriority', 'high');
-    };
+    decorateLCPImage();
 
-    const images = firstSection.querySelectorAll('img');
-    images.forEach(eagerLoad);
-
-    // Assert
-    images.forEach((img) => {
-      expect(img.getAttribute('loading')).to.equal('eager');
-      expect(img.getAttribute('fetchpriority')).to.equal('high');
-    });
+    const [first, second] = firstSection.querySelectorAll('img');
+    expect(first.getAttribute('loading')).to.equal('eager');
+    expect(first.getAttribute('fetchpriority')).to.equal('high');
+    expect(second.getAttribute('loading')).to.equal('eager');
+    expect(second.getAttribute('fetchpriority')).to.be.null;
   });
 
-  it('should add preload link for first image', () => {
-    // Setup: Create first section with an image
+  it('selects the matching mobile <source> when desktop media query does not match', () => {
+    sinon.stub(window, 'matchMedia').callsFake((query) => ({
+      matches: query !== '(min-width: 600px)',
+      media: query,
+    }));
+
     const firstSection = document.querySelector('main > div');
-    const img = document.createElement('img');
-    img.src = 'http://localhost:2000/test-image.jpg';
-    img.alt = 'Test';
-    firstSection.appendChild(img);
+    firstSection.innerHTML = `
+      <picture>
+        <source type="image/webp" srcset="http://localhost:2000/hero.png?width=2000&format=webply" media="(min-width: 600px)">
+        <source type="image/webp" srcset="http://localhost:2000/hero.png?width=750&format=webply">
+        <source type="image/png" srcset="http://localhost:2000/hero.png?width=2000&format=png" media="(min-width: 600px)">
+        <img src="http://localhost:2000/hero.png?width=750&format=png" alt="Hero" loading="lazy">
+      </picture>
+    `;
 
-    // Simulate the preload logic using src instead of currentSrc
-    const firstImg = firstSection.querySelector('img');
-    const imgSrc = firstImg?.src || firstImg?.currentSrc;
-    if (imgSrc && !document.querySelector(`link[rel="preload"][href="${imgSrc}"]`)) {
-      const link = document.createElement('link');
-      link.rel = 'preload';
-      link.as = 'image';
-      link.href = imgSrc;
-      link.setAttribute('fetchpriority', 'high');
-      document.head.appendChild(link);
-    }
+    preloadLCPImage(firstSection.querySelector('img'));
 
-    // Assert
-    const preloadLink = document.querySelector('link[rel="preload"]');
-    expect(preloadLink).to.exist;
-    expect(preloadLink.getAttribute('as')).to.equal('image');
-    expect(preloadLink.getAttribute('href')).to.equal('http://localhost:2000/test-image.jpg');
-    expect(preloadLink.getAttribute('fetchpriority')).to.equal('high');
+    const preloads = getPreloadLinks();
+    expect(preloads.length).to.equal(1);
+    expect(preloads[0].getAttribute('type')).to.equal('image/webp');
+    expect(preloads[0].getAttribute('imagesrcset')).to.equal('http://localhost:2000/hero.png?width=750&format=webply');
+    expect(preloads[0].getAttribute('media')).to.be.null;
+    expect(preloads[0].fetchPriority).to.equal('high');
   });
 
-  it('should not add duplicate preload links', () => {
-    // Setup
+  it('selects the desktop <source> when desktop media query matches', () => {
+    sinon.stub(window, 'matchMedia').callsFake((query) => ({
+      matches: query === '(min-width: 600px)',
+      media: query,
+    }));
+
     const firstSection = document.querySelector('main > div');
-    const img = document.createElement('img');
-    img.src = 'http://localhost:2000/test-image.jpg';
-    firstSection.appendChild(img);
+    firstSection.innerHTML = `
+      <picture>
+        <source type="image/webp" srcset="http://localhost:2000/hero.png?width=2000&format=webply" media="(min-width: 600px)">
+        <source type="image/webp" srcset="http://localhost:2000/hero.png?width=750&format=webply">
+        <img src="http://localhost:2000/hero.png?width=750&format=png" alt="Hero" loading="lazy">
+      </picture>
+    `;
 
-    // Execute preload logic twice
-    const addPreload = () => {
-      const firstImg = firstSection.querySelector('img');
-      const imgSrc = firstImg?.src || firstImg?.currentSrc;
-      if (imgSrc && !document.querySelector(`link[rel="preload"][href="${imgSrc}"]`)) {
-        const link = document.createElement('link');
-        link.rel = 'preload';
-        link.as = 'image';
-        link.href = imgSrc;
-        link.setAttribute('fetchpriority', 'high');
-        document.head.appendChild(link);
-      }
-    };
+    preloadLCPImage(firstSection.querySelector('img'));
 
-    addPreload();
-    addPreload(); // Second call should not add duplicate
-
-    // Assert
-    const preloadLinks = document.querySelectorAll('link[rel="preload"]');
-    expect(preloadLinks.length).to.equal(1);
+    const preloads = getPreloadLinks();
+    expect(preloads.length).to.equal(1);
+    expect(preloads[0].getAttribute('imagesrcset')).to.equal('http://localhost:2000/hero.png?width=2000&format=webply');
+    expect(preloads[0].getAttribute('media')).to.equal('(min-width: 600px)');
   });
 
-  it('should handle fallback when no first section exists', () => {
-    // Setup: Remove main section, add image elsewhere
-    document.body.innerHTML = '<img src="http://localhost:2000/fallback.jpg" alt="Fallback">';
+  it('falls back to img.src when no <source> matches the viewport', () => {
+    sinon.stub(window, 'matchMedia').returns({ matches: false });
+
+    const firstSection = document.querySelector('main > div');
+    firstSection.innerHTML = `
+      <picture>
+        <source type="image/webp" srcset="http://localhost:2000/desktop.webp" media="(min-width: 1200px)">
+        <img src="http://localhost:2000/fallback.png" alt="Fallback" loading="lazy">
+      </picture>
+    `;
+
+    preloadLCPImage(firstSection.querySelector('img'));
+
+    const preloads = getPreloadLinks();
+    expect(preloads.length).to.equal(1);
+    expect(preloads[0].getAttribute('href')).to.equal('http://localhost:2000/fallback.png');
+  });
+
+  it('skips decorative background row in undecorated legacy grid-marquee and promotes the first card image', () => {
+    const firstSection = document.querySelector('main > div');
+    firstSection.innerHTML = `
+      <div class="grid-marquee ratings">
+        <div><div><h1>The quick and easy create-anything app.</h1></div></div>
+        <div><div><picture><img src="http://localhost:2000/bg-gradient.png" alt="" loading="lazy"></picture></div></div>
+        <div><div><picture><img src="http://localhost:2000/card-1.png" alt="" loading="lazy"></picture></div></div>
+        <div><div><picture><img src="http://localhost:2000/card-2.png" alt="" loading="lazy"></picture></div></div>
+      </div>
+    `;
+
+    decorateLCPImage();
+
+    const [bgImg, card1Img, card2Img] = firstSection.querySelectorAll('img');
+    expect(bgImg.getAttribute('loading')).to.equal('eager');
+    expect(bgImg.getAttribute('fetchpriority')).to.be.null;
+    expect(card1Img.getAttribute('loading')).to.equal('eager');
+    expect(card1Img.getAttribute('fetchpriority')).to.equal('high');
+    expect(card2Img.getAttribute('loading')).to.equal('eager');
+    expect(card2Img.getAttribute('fetchpriority')).to.be.null;
+
+    const preloads = getPreloadLinks();
+    expect(preloads.length).to.equal(1);
+    expect(preloads[0].getAttribute('href')).to.equal('http://localhost:2000/card-1.png');
+  });
+
+  it('skips images inside .background and .section-metadata, falling back to first image if all are decorative', () => {
+    const firstSection = document.querySelector('main > div');
+    firstSection.innerHTML = `
+      <div class="section-metadata"><img src="http://localhost:2000/sec-bg.png" alt=""></div>
+      <div class="background"><img src="http://localhost:2000/block-bg.png" alt=""></div>
+      <div class="foreground"><img src="http://localhost:2000/hero-fg.png" alt=""></div>
+    `;
+
+    expect(findLCPImage(firstSection.querySelectorAll('img')).src).to.equal('http://localhost:2000/hero-fg.png');
+
+    firstSection.querySelector('.foreground').remove();
+    expect(findLCPImage(firstSection.querySelectorAll('img')).src).to.equal('http://localhost:2000/sec-bg.png');
+  });
+
+  it('does not add duplicate preload links', () => {
+    const firstSection = document.querySelector('main > div');
+    firstSection.innerHTML = '<img src="http://localhost:2000/test-image.jpg" alt="Test">';
+
+    const img = firstSection.querySelector('img');
+    preloadLCPImage(img);
+    preloadLCPImage(img);
+
+    expect(getPreloadLinks().length).to.equal(1);
+  });
+
+  it('falls back to first image on page when first section has no images', () => {
+    document.body.innerHTML = `
+      <main>
+        <div><p>No images here</p></div>
+        <div><img src="http://localhost:2000/elsewhere.jpg" alt="Elsewhere" loading="lazy"></div>
+      </main>
+    `;
+
+    decorateLCPImage();
 
     const fallbackImg = document.querySelector('img');
-
-    // Execute fallback logic
-    const firstSection = document.querySelector('body > main > div:nth-child(1)');
-    if (!firstSection) {
-      const eagerLoad = (img) => {
-        img?.setAttribute('loading', 'eager');
-        img?.setAttribute('fetchpriority', 'high');
-      };
-
-      const lcpImg = document.querySelector('img');
-      if (lcpImg) {
-        eagerLoad(lcpImg);
-      }
-    }
-
-    // Assert
     expect(fallbackImg.getAttribute('loading')).to.equal('eager');
     expect(fallbackImg.getAttribute('fetchpriority')).to.equal('high');
+    expect(getPreloadLinks().length).to.equal(1);
   });
 
-  it('should handle empty first section gracefully', () => {
-    // Setup: First section exists but has no images
-    const firstSection = document.querySelector('main > div');
-    firstSection.innerHTML = '<p>No images here</p>';
-
-    // Add an image elsewhere
-    document.body.appendChild(document.createElement('img')).src = '/elsewhere.jpg';
-
-    // Execute logic
-    const eagerLoad = (img) => {
-      img?.setAttribute('loading', 'eager');
-      img?.setAttribute('fetchpriority', 'high');
-    };
-
-    const images = firstSection.querySelectorAll('img');
-
-    if (images.length === 0) {
-      // Fallback to first image on page
-      const lcpImg = document.querySelector('img');
-      if (lcpImg) {
-        eagerLoad(lcpImg);
-      }
-    }
-
-    // Assert
-    const fallbackImg = document.querySelector('img');
-    expect(fallbackImg.getAttribute('loading')).to.equal('eager');
-    expect(fallbackImg.getAttribute('fetchpriority')).to.equal('high');
-  });
-
-  it('should only optimize images in first section, not other sections', () => {
-    // Setup: Multiple sections
+  it('only optimizes images in first section, not other sections', () => {
     document.body.innerHTML = `
       <main>
         <div>
-          <img src="/first.jpg" alt="First section">
+          <img src="http://localhost:2000/first.jpg" alt="First section" loading="lazy">
         </div>
         <div>
-          <img src="/second.jpg" alt="Second section" loading="lazy">
+          <img src="http://localhost:2000/second.jpg" alt="Second section" loading="lazy">
         </div>
       </main>
     `;
 
-    const eagerLoad = (img) => {
-      img?.setAttribute('loading', 'eager');
-      img?.setAttribute('fetchpriority', 'high');
-    };
+    decorateLCPImage();
 
-    // Execute only on first section
-    const firstSection = document.querySelector('body > main > div:nth-child(1)');
-    const firstSectionImages = firstSection.querySelectorAll('img');
-    firstSectionImages.forEach(eagerLoad);
-
-    // Assert
     const firstImg = document.querySelector('main > div:first-child img');
     const secondImg = document.querySelector('main > div:nth-child(2) img');
-
     expect(firstImg.getAttribute('loading')).to.equal('eager');
     expect(firstImg.getAttribute('fetchpriority')).to.equal('high');
-
     expect(secondImg.getAttribute('loading')).to.equal('lazy');
     expect(secondImg.getAttribute('fetchpriority')).to.be.null;
   });
@@ -270,7 +279,7 @@ describe('decorateAreaWithLCP (MEP fragment LCP preload)', () => {
     // the area's first image
     expect(first.getAttribute('loading')).to.be.null;
     expect(second.getAttribute('loading')).to.equal('eager');
-    expect(second.getAttribute('fetchpriority')).to.equal('high');
+    expect(second.getAttribute('fetchpriority')).to.be.null;
   });
 
   it('only preloads once: later fragments are not preloaded after the guard is consumed', () => {
