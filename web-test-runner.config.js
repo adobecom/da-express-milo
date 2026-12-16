@@ -1,4 +1,5 @@
 import { defaultReporter } from '@web/test-runner';
+import { a11ySnapshotPlugin } from '@web/test-runner-commands/plugins';
 
 function customReporter() {
   return {
@@ -32,7 +33,7 @@ function bringToFront() {
 
 export default {
   nodeResolve: true,
-  plugins: [bringToFront()],
+  plugins: [bringToFront(), a11ySnapshotPlugin()],
   coverageConfig: {
     exclude: [
       '**/mocks/**',

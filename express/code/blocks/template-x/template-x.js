@@ -7,6 +7,7 @@ import {
   getLibs,
 } from '../../scripts/utils.js';
 import { titleCase } from '../../scripts/utils/string.js';
+import createCategoryListHeading from '../../scripts/utils/template-category.js';
 import { createOptimizedPicture, transformLinkToAnimation } from '../../scripts/utils/media.js';
 import { Masonry } from '../../scripts/widgets/masonry.js';
 import buildCarousel from '../../scripts/widgets/carousel.js';
@@ -827,14 +828,12 @@ async function decorateCategoryList(block, props) {
   const categoriesDesktopWrapper = createTag('div', { class: 'category-list-wrapper' });
   const categoriesToggleWrapper = createTag('div', { class: 'category-list-toggle-wrapper' });
   const categoriesToggle = getIconElementDeprecated('drop-down-arrow');
-  const categoriesListHeading = createTag('h3', { class: 'category-list-heading' });
   const categoriesList = createTag('ul', { class: 'category-list' });
-  categoriesListHeading.append(getIconElementDeprecated('template-search'));
   let jumpToCategory;
   if (!props.hideJumpToCategories) {
     jumpToCategory = await replaceKey('jump-to-category', getConfig());
-    categoriesListHeading.append(jumpToCategory);
   }
+  const categoriesListHeading = createCategoryListHeading(jumpToCategory);
 
   categoriesToggleWrapper.append(categoriesToggle);
   categoriesDesktopWrapper.append(categoriesToggleWrapper, categoriesListHeading, categoriesList);
