@@ -17,6 +17,15 @@ function waitForRaf() {
   return new Promise((r) => requestAnimationFrame(r));
 }
 
+async function waitForCondition(predicate, timeoutMs = 2000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (predicate()) return true;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  return predicate();
+}
+
 function waitForClose() {
   return new Promise((r) => setTimeout(r, 300));
 }
@@ -51,8 +60,7 @@ async function openDrawer(drawer) {
   await waitForRaf();
 }
 
-// Fix tests MWPW-192264
-describe.skip('createDrawer', function drawerSuite() {
+describe('createDrawer', function drawerSuite() {
   this.timeout(10000);
 
   let origWidth;
@@ -1158,8 +1166,7 @@ describe.skip('createDrawer', function drawerSuite() {
       await waitForClose();
     });
 
-    // Fix test MWPW-192264
-    it.skip('save failure closes drawer and announces error to screen reader', async () => {
+    it('save failure closes drawer and announces error to screen reader', async () => {
       anchor = createAnchor();
       const provider = createMockCCLibraryProvider();
       provider.saveTheme.rejects(new Error('Network error'));
@@ -1172,16 +1179,26 @@ describe.skip('createDrawer', function drawerSuite() {
       }));
       await openDrawer(drawer);
 
+      // The drawer's announcement is followed almost immediately by the error
+      // toast's own announcement in the same live region, so record every write
+      // rather than sampling the region's final text.
+      const announcements = [];
+      const observer = new MutationObserver((records) => {
+        records.forEach((record) => {
+          if (record.target.id !== 'express-spectrum-live-region') return;
+          record.addedNodes.forEach((node) => announcements.push(node.textContent));
+        });
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+
       const saveBtn = document.querySelector('.ax-drawer-save-btn');
       saveBtn.click();
-      await new Promise((r) => setTimeout(r, 100));
+
+      const announced = await waitForCondition(() => announcements.some((text) => text.includes('Save failed')));
+      observer.disconnect();
 
       expect(drawer.isOpen).to.be.false;
-      await waitForRaf();
-      const liveRegion = document.getElementById('express-spectrum-live-region');
-      if (liveRegion) {
-        expect(liveRegion.textContent).to.include('Failed to save');
-      }
+      expect(announced).to.be.true;
 
       await waitForClose();
     });
@@ -1328,7 +1345,6 @@ describe.skip('createDrawer', function drawerSuite() {
   });
 });
 
-// Not nested under the describe.skip above (MWPW-192264) — pure function, testable directly.
 describe('computeIsDirty', () => {
   const savedItem = {
     name: 'Sunset',
