@@ -207,6 +207,29 @@ describe('mini-editor-widget', () => {
     expect(fontControl.getAttribute('aria-expanded')).to.equal('false');
   });
 
+  it('Esc from an option inside a bottom sheet closes it and returns focus to its trigger', async () => {
+    const { root } = await mount();
+    const assertEscCloses = async (controlSel, optionSel, kind) => {
+      const control = root.querySelector(controlSel);
+      control.click();
+      // Wait for the data-me-panel observer to drop the sheet's inert attribute.
+      await clock.tickAsync(0);
+      expect(root.getAttribute('data-me-panel')).to.equal(kind);
+      const option = root.querySelector(optionSel);
+      option.focus();
+      expect(document.activeElement).to.equal(option);
+      const outerSpy = sinon.spy();
+      document.addEventListener('keydown', outerSpy);
+      option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.removeEventListener('keydown', outerSpy);
+      expect(root.getAttribute('data-me-panel')).to.equal('none');
+      expect(document.activeElement).to.equal(control);
+      expect(outerSpy.called).to.be.false;
+    };
+    await assertEscCloses('.me-control--font', '.me-sheet-grid--fonts .me-font', 'fonts');
+    await assertEscCloses('.me-control--colour', '.me-sheet-grid--colour .me-swatch-btn', 'colour');
+  });
+
   it('closes the open panel when clicking outside the widget', async () => {
     const { root } = await mount();
     root.querySelector('.me-control--font').click();

@@ -833,7 +833,7 @@ function buildColorControl(root, cards, onSelect, panelMode, onTabOut) {
  * whether that attribute shows the inline row or this sheet at a given
  * breakpoint, so there's no JS branching on viewport width here.
  */
-function buildBottomSheet(root, a11y, kind, title, contentEl) {
+function buildBottomSheet(root, a11y, kind, title, contentEl, control) {
   const { disableBackgroundScroll, restoreBackgroundScroll } = a11y;
   const overlay = createTag('div', { class: 'me-sheet-overlay', 'aria-hidden': 'true', inert: '' });
   const sheet = createTag('div', {
@@ -868,6 +868,17 @@ function buildBottomSheet(root, a11y, kind, title, contentEl) {
   }
 
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+  // Esc from anywhere inside the sheet (e.g. a focused font option) closes
+  // it and returns focus to its trigger. stopPropagation keeps a host
+  // dialog's own Esc handler (the "Create a design" modal) from also
+  // closing, so only the sheet dismisses.
+  overlay.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || root.getAttribute('data-me-panel') !== kind) return;
+    e.stopPropagation();
+    close();
+    control?.focus();
+  });
 
   return { overlay, onPanelChange };
 }
@@ -1199,8 +1210,15 @@ async function buildWidget(
   const panelWrap = createTag('div', { class: 'me-panel' });
   panelWrap.append(fontPanel, colourPanel);
 
-  const fontSheet = buildBottomSheet(root, a11y, 'fonts', 'Choose a font style', fontSheetGrid);
-  const colourSheet = buildBottomSheet(root, a11y, 'colour', 'Choose a background color', colourSheetGrid);
+  const fontSheet = buildBottomSheet(root, a11y, 'fonts', 'Choose a font style', fontSheetGrid, fontControl);
+  const colourSheet = buildBottomSheet(
+    root,
+    a11y,
+    'colour',
+    'Choose a background color',
+    colourSheetGrid,
+    colourControl,
+  );
 
   widget.append(controls, panelWrap, fontSheet.overlay, colourSheet.overlay);
   if (skipCta) widget.append(skipCta.element);
