@@ -297,8 +297,10 @@ describe('Marquee LCP background preload', () => {
     const block = document.querySelector('.ax-columns');
     await decorate(block);
 
-    expect(bgUrlOf(block)).to.equal('./bg-hero.png?width=750&format=webply&optimize=medium');
-    expect(imagePreloads()[0].getAttribute('href')).to.equal('./bg-hero.png?width=750&format=webply&optimize=medium');
+    const expected = new URL('./bg-hero.png?width=750&format=webply&optimize=medium', window.location.href);
+    const expectedPath = `${expected.pathname}${expected.search}`;
+    expect(bgUrlOf(block)).to.equal(expectedPath);
+    expect(imagePreloads()[0].getAttribute('href')).to.equal(expectedPath);
   });
 
   it('Does not duplicate a preload already added via imagesrcset', async () => {

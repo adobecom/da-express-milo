@@ -61,7 +61,8 @@ describe('Prompt Marquee block', () => {
     expect(originalRowCount - block.children.length).to.equal(2);
     expect(block.children.length).to.equal(2);
     const background = block.style.getPropertyValue('--bg-image');
-    expect(background).to.equal('url("./media_1145535580e3f0180d58bb56e5e110bce983ee99e.png?width=750&format=webply&optimize=medium")');
+    const expectedBg = new URL('./media_1145535580e3f0180d58bb56e5e110bce983ee99e.png?width=750&format=webply&optimize=medium', window.location.href);
+    expect(background).to.equal(`url("${expectedBg.pathname}${expectedBg.search}")`);
 
     const columns = block.querySelectorAll('.column');
     expect(columns.length).to.be.greaterThan(0);

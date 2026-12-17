@@ -164,7 +164,8 @@ describe('Blog Article Marquee block', () => {
     expect(mediaImg.classList.contains('blog-article-marquee-media-image')).to.be.true;
     expect(mediaImg.getAttribute('width')).to.equal('800');
     const preload = document.head.querySelector('link[rel="preload"][as="image"]');
-    expect(preload?.getAttribute('href')).to.equal('./media_fallback.webp?width=1200&format=webply');
+    const expectedPreload = new URL('./media_fallback.webp?width=1200&format=webply', window.location.href);
+    expect(preload?.getAttribute('href')).to.equal(`${expectedPreload.pathname}${expectedPreload.search}`);
   });
 
   it('falls back to og:title metadata when headline is missing', async () => {

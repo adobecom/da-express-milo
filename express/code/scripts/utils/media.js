@@ -226,7 +226,15 @@ export function getMatchedPictureSrc(img) {
   const rawSrc = matchedSource?.getAttribute('srcset')?.trim().split(/\s+/)[0]
     || img.getAttribute('src')
     || img.src;
-  return rawSrc || null;
+  if (!rawSrc) return null;
+  try {
+    const resolved = new URL(rawSrc, window.location.href);
+    return resolved.origin === window.location.origin
+      ? `${resolved.pathname}${resolved.search}`
+      : resolved.href;
+  } catch {
+    return rawSrc;
+  }
 }
 
 export function isImagePreloaded(imageUrl) {
