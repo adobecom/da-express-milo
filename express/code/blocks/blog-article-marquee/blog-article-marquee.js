@@ -1,10 +1,12 @@
 import { getLibs } from '../../scripts/utils.js';
-import { getMatchedPictureSrc, isImagePreloaded } from '../../scripts/utils/media.js';
 
 let createTag;
 let getMetadata;
 let getConfig;
 
+const MOBILE_MAX = 600;
+const TABLET_MAX = 900;
+const HERO_IMAGE_WIDTHS = { mobile: 480, tablet: 720, desktop: 960 };
 const PRECONNECT_DATA_ATTRIBUTE = 'blogArticleMarquee';
 const DEFAULT_PRODUCT_ICON_PATH = '/express/code/icons/fallback_author_icon.png';
 const PRODUCT_ICON_SIZE = 48;
@@ -81,6 +83,19 @@ function getBlogArticleMarqueeMetadata() {
   return meta;
 }
 
+function getViewportWidth() {
+  return window.innerWidth || document.documentElement?.clientWidth || 0;
+}
+
+function getResponsiveWidth(widths, fallback = 600) {
+  const viewportWidth = getViewportWidth();
+  if (viewportWidth && viewportWidth <= MOBILE_MAX) return widths.mobile ?? fallback;
+  if (viewportWidth && viewportWidth <= TABLET_MAX) {
+    return widths.tablet ?? widths.desktop ?? fallback;
+  }
+  return widths.desktop ?? widths.tablet ?? widths.mobile ?? fallback;
+}
+
 function ensureHeadLink(tagName, attrs = {}) {
   const hrefKey = attrs.href || '';
   const relSelector = attrs.rel ? `[rel="${attrs.rel}"]` : '';
@@ -116,11 +131,32 @@ function addImagePreconnects(imageUrl) {
 }
 
 function preloadImage(imageUrl) {
-  if (!imageUrl || isImagePreloaded(imageUrl)) return;
+  if (!imageUrl) return;
   ensureHeadLink('link', { rel: 'preload', as: 'image', href: imageUrl });
 }
 
+function buildOptimizedImageUrl(src, width) {
+  if (!src || !width) return null;
+  try {
+    const url = new URL(src, window.location.href);
+    const roundedWidth = Math.max(1, Math.round(width));
+    return `${url.pathname}?width=${roundedWidth}&format=webply&optimize=medium`;
+  } catch (e) {
+    // eslint-disable-next-line no-console
+    console.error('Error building optimized image URL:', e);
+    return null;
+  }
+}
+
+function getAspectRatio(img) {
+  const widthAttr = Number.parseFloat(img.getAttribute('width'));
+  const heightAttr = Number.parseFloat(img.getAttribute('height'));
+  if (widthAttr > 0 && heightAttr > 0) return heightAttr / widthAttr;
+  return null;
+}
+
 function optimizeImage(img, {
+  width,
   eager = false,
   priority,
   preload = false,
@@ -128,9 +164,19 @@ function optimizeImage(img, {
 } = {}) {
   if (!img) return;
 
-  const matchedSrc = getMatchedPictureSrc(img);
-  if (preload && matchedSrc) preloadImage(matchedSrc);
-  if (preconnect && matchedSrc) addImagePreconnects(matchedSrc);
+  const originalSrc = img.currentSrc || img.src;
+  const optimizedSrc = buildOptimizedImageUrl(originalSrc, width);
+  if (optimizedSrc) {
+    img.src = optimizedSrc;
+    if (preload) preloadImage(optimizedSrc);
+  }
+  if (preconnect) addImagePreconnects(originalSrc);
+
+  const ratio = getAspectRatio(img);
+  if (width) {
+    img.setAttribute('width', Math.round(width));
+    if (ratio) img.setAttribute('height', Math.round(width * ratio));
+  }
 
   img.setAttribute('decoding', 'async');
 
@@ -340,7 +386,13 @@ function decorateMediaColumn(column) {
   column.classList.add('blog-article-marquee-media');
   const img = column.querySelector('img');
   if (!img) return;
+  const columnWidth = Math.round(column.getBoundingClientRect().width);
+  const targetWidth = columnWidth || getResponsiveWidth(
+    HERO_IMAGE_WIDTHS,
+    HERO_IMAGE_WIDTHS.desktop,
+  );
   optimizeImage(img, {
+    width: targetWidth,
     eager: true,
     priority: 'high',
     preload: true,

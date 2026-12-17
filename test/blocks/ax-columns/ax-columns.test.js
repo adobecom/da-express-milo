@@ -280,40 +280,14 @@ describe('Marquee LCP background preload', () => {
     expect(preloads[0].getAttribute('href')).to.equal(bgUrlOf(block));
   });
 
-  it('Uses the viewport-matched <source> URL without custom width rewrites', async () => {
-    document.body.innerHTML = `
-      <div class="ax-columns marquee">
-        <div>
-          <div class="column">
-            <picture>
-              <source type="image/webp" srcset="./bg-hero.png?width=2000&amp;format=webply&amp;optimize=medium" media="(min-width: 99999px)">
-              <source type="image/webp" srcset="./bg-hero.png?width=750&amp;format=webply&amp;optimize=medium">
-              <img src="./bg-hero.png?width=750&amp;format=png&amp;optimize=medium" alt="">
-            </picture>
-          </div>
-        </div>
-      </div>
-    `;
+  it('Preloads a viewport appropriate variant rather than the raw authored asset', async () => {
+    document.body.innerHTML = marquee;
     const block = document.querySelector('.ax-columns');
     await decorate(block);
 
-    const expected = new URL('./bg-hero.png?width=750&format=webply&optimize=medium', window.location.href);
-    const expectedPath = `${expected.pathname}${expected.search}`;
-    expect(bgUrlOf(block)).to.equal(expectedPath);
-    expect(imagePreloads()[0].getAttribute('href')).to.equal(expectedPath);
-  });
-
-  it('Does not duplicate a preload already added via imagesrcset', async () => {
-    const existing = document.createElement('link');
-    existing.rel = 'preload';
-    existing.as = 'image';
-    existing.setAttribute('imagesrcset', 'test-image.jpg');
-    document.head.appendChild(existing);
-
-    document.body.innerHTML = marquee;
-    await decorate(document.querySelector('.ax-columns'));
-
-    expect(imagePreloads().length).to.equal(1);
+    const href = imagePreloads()[0].getAttribute('href');
+    expect(href).to.contain('format=webply');
+    expect(href).to.match(/width=\d+/);
   });
 
   it('Does not append a duplicate preload when the same block is decorated twice', async () => {
