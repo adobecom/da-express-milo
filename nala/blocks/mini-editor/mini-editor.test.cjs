@@ -40,6 +40,7 @@ test.describe('MiniEditorBlock Test Suite', () => {
           await expect(block.block).not.toHaveClass(/me-carousel-mode/);
           await expect(block.quote).toBeVisible();
         }
+        await block.waitForQuoteActions(data.backgrounds.length - 1);
         await runAccessibilityTest({ page, testScope: block.block });
         await runSeoChecks({ page, feature });
       });

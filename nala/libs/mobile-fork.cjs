@@ -107,6 +107,9 @@ async function exerciseFork({ page, baseURL, feature, content, block, variant, p
         await page.keyboard.press('Enter');
         await expect(page).toHaveURL(new URL(interactive.href, testUrl).href);
         await expect(page.locator(interactive.href)).toBeInViewport();
+        // Finish the fragment visit before resetting scroll for another destination.
+        await page.goBack();
+        await expect(page).toHaveURL(testUrl);
       }
     }
     if (!expected.semantic.interactives.some((entry) => entry.delegatesUpload)) {

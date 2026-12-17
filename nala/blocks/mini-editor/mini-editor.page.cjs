@@ -1,3 +1,5 @@
+const { expect } = require('../../utils/test.cjs');
+
 class MiniEditorBlock {
   constructor(page, selector = 'main .mini-editor') {
     this.page = page;
@@ -60,6 +62,19 @@ class MiniEditorBlock {
     const container = mobile ? '.me-sheet-grid' : '.me-row';
     const suffix = kind === 'font' ? 'fonts .me-font' : 'colour .me-swatch-btn';
     return this.block.locator(`${container}--${suffix}`);
+  }
+
+  async waitForQuoteActions(count) {
+    await expect(this.block.locator('.me-deco-copy')).toHaveCount(count);
+    // Widget decoration completes before the lazy Spectrum buttons self-upgrade.
+    const buttons = this.block.locator('sp-button');
+    await buttons.evaluateAll(async (elements) => {
+      await customElements.whenDefined('sp-button');
+      await Promise.all(elements.map((element) => element.updateComplete));
+    });
+    for (const button of await buttons.all()) {
+      await expect(button).toHaveRole('button');
+    }
   }
 
   async closePanel(mobile) {
