@@ -20,7 +20,7 @@ export const style = css`
         background: var(--color-white);
         border-radius: var(--Corner-radius-corner-radius-100);
         padding: var(--spacing-300);
-        gap: var(--spacing-300);
+        gap: var(--spacing-200);
         width: 280px;
     }
 
@@ -36,8 +36,6 @@ export const style = css`
         z-index: 100;
         overflow-x: hidden;
         overscroll-behavior-x: none;
-        background: var(--Alias-overlay-curtain);
-        backdrop-filter: blur(10px);
         opacity: 0;
         pointer-events: none;
         transition: opacity 0.2s ease;
@@ -213,16 +211,28 @@ export const style = css`
         color: var(--color-gray-950);
     }
 
+    /* ---- Color controls container ---- */
+
+    .ce-controls {
+        display: flex;
+        flex-direction: column;
+        gap: var(--spacing-100);
+        width: 100%;
+    }
+
     /* ---- HEX input ---- */
 
     .ce-hex-section {
         display: flex;
-        flex-direction: column;
-        gap: var(--spacing-75);
+        flex-direction: row;
+        align-items: center;
+        gap: var(--spacing-80);
         width: 100%;
     }
 
     .ce-hex-label {
+        flex-shrink: 0;
+        white-space: nowrap;
         font-family: var(--body-font-family);
         font-size: var(--body-font-size-s);
         font-weight: var(--heading-font-weight-regular);
@@ -232,7 +242,14 @@ export const style = css`
     }
 
     .ce-hex-field {
-        width: 100%;
+        flex: 1;
+        min-width: 0;
+        width: auto;
+        --mod-textfield-width: auto;
+        --mod-textfield-min-width: var(--spacing-700);
+        --mod-textfield-spacing-inline: var(--spacing-200);
+        --mod-textfield-spacing-block-start: 7px;
+        --mod-textfield-spacing-block-end: 7px;
         --mod-textfield-corner-radius: 9px;
         --mod-textfield-border-width: var(--border-width-2);
         --mod-textfield-border-color: var(--color-gray-300-variant);
