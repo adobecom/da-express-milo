@@ -61,20 +61,35 @@ describe('Prompt Marquee block', () => {
     expect(originalRowCount - block.children.length).to.equal(2);
     expect(block.children.length).to.equal(2);
     const background = block.style.getPropertyValue('--bg-image');
-    expect(background).to.contain('url(');
-    expect(background).to.contain('width=');
+    expect(background).to.equal('url("./media_1145535580e3f0180d58bb56e5e110bce983ee99e.png?width=750&format=webply&optimize=medium")');
 
     const columns = block.querySelectorAll('.column');
     expect(columns.length).to.be.greaterThan(0);
     const pictureColumn = block.querySelector('.column-picture');
     expect(pictureColumn).to.exist;
     const img = pictureColumn.querySelector('img');
-    expect(img.getAttribute('width')).to.equal('571');
+    expect(img.getAttribute('width')).to.equal('424');
     expect(img.getAttribute('loading')).to.equal('eager');
     expect(img.getAttribute('fetchpriority')).to.equal('high');
     expect(block.textContent).to.not.contain('Mobile');
     expect(block.textContent).to.not.contain('Desktop');
     expect(block.querySelector('.column-picture-mobile')).to.exist;
+  });
+
+  it('does not duplicate an existing imagesrcset preload for the background', async () => {
+    document.head.querySelectorAll('link[rel="preload"][as="image"]').forEach((l) => l.remove());
+    const existing = document.createElement('link');
+    existing.rel = 'preload';
+    existing.as = 'image';
+    existing.setAttribute('imagesrcset', './media_1145535580e3f0180d58bb56e5e110bce983ee99e.png?width=750&format=webply&optimize=medium');
+    document.head.appendChild(existing);
+
+    const block = document.getElementById('prompt-marquee-block');
+    await decorate(block);
+
+    const preloads = document.head.querySelectorAll('link[rel="preload"][as="image"]');
+    expect(preloads.length).to.equal(1);
+    existing.remove();
   });
 
   it('injects input and rewrites CTA using input value', async () => {

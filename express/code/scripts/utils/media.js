@@ -217,3 +217,34 @@ export function linkImage($elem) {
     $parent.append($a);
   }
 }
+
+export function getMatchedPictureSrc(img) {
+  if (!img) return null;
+  const picture = img.closest('picture');
+  const sources = picture ? [...picture.querySelectorAll('source[srcset]')] : [];
+  const matchedSource = sources.find((s) => !s.media || window.matchMedia?.(s.media).matches);
+  const rawSrc = matchedSource?.getAttribute('srcset')?.trim().split(/\s+/)[0]
+    || img.getAttribute('src')
+    || img.src;
+  return rawSrc || null;
+}
+
+export function isImagePreloaded(imageUrl) {
+  if (!imageUrl) return false;
+  let targetHref = imageUrl;
+  try {
+    targetHref = new URL(imageUrl, window.location.href).href;
+  } catch {
+    // Compare raw string if URL parsing fails
+  }
+  return [...document.head.querySelectorAll('link[rel="preload"][as="image"]')].some((link) => {
+    const existing = link.getAttribute('imagesrcset')?.trim().split(/\s+/)[0]
+      || link.getAttribute('href');
+    if (!existing) return false;
+    try {
+      return new URL(existing, window.location.href).href === targetHref;
+    } catch {
+      return existing === targetHref;
+    }
+  });
+}

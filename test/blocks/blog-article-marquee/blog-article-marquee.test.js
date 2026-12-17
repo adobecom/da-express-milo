@@ -160,9 +160,11 @@ describe('Blog Article Marquee block', () => {
     expect(mediaImg.getAttribute('loading')).to.equal('eager');
     expect(mediaImg.getAttribute('fetchpriority')).to.equal('high');
     expect(mediaImg.getAttribute('decoding')).to.equal('async');
-    expect(mediaImg.getAttribute('src')).to.contain('width=');
+    expect(mediaImg.getAttribute('src')).to.equal('./media_fallback.png');
     expect(mediaImg.classList.contains('blog-article-marquee-media-image')).to.be.true;
-    expect(Number(mediaImg.getAttribute('width'))).to.be.greaterThan(0);
+    expect(mediaImg.getAttribute('width')).to.equal('800');
+    const preload = document.head.querySelector('link[rel="preload"][as="image"]');
+    expect(preload?.getAttribute('href')).to.equal('./media_fallback.webp?width=1200&format=webply');
   });
 
   it('falls back to og:title metadata when headline is missing', async () => {

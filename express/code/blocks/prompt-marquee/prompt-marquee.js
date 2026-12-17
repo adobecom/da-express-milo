@@ -1,35 +1,13 @@
 import { getLibs, getBrandingLogoElement } from '../../scripts/utils.js';
+import { getMatchedPictureSrc, isImagePreloaded } from '../../scripts/utils/media.js';
 
 let getMetadata;
 let loadStyle;
 let getConfig;
 
-const IMAGE_ASPECT_RATIO = 9 / 16;
-const MOBILE_MAX = 600;
 const TABLET_MAX = 900;
-const DEFAULT_DESKTOP_MEDIA_WIDTH = 571;
 const DEFAULT_PLACEHOLDER_TEXT = 'Enter your business name';
 const VARIANT_LABELS = ['mobile', 'desktop'];
-
-function getOptimalImageSize() {
-  if (window.innerWidth <= MOBILE_MAX) return 400;
-  if (window.innerWidth <= TABLET_MAX) return 600;
-  return 900;
-}
-
-function getDesktopImageMaxWidth(block) {
-  if (!block) return DEFAULT_DESKTOP_MEDIA_WIDTH;
-  const computed = getComputedStyle(block).getPropertyValue('--prompt-marquee-desktop-media-max-width');
-  const parsed = parseFloat(computed);
-  return Number.isNaN(parsed) ? DEFAULT_DESKTOP_MEDIA_WIDTH : parsed;
-}
-
-function getDisplayImageWidth(block, optimalWidth) {
-  const isDesktop = window.matchMedia(`(min-width: ${TABLET_MAX}px)`).matches;
-  if (!isDesktop) return optimalWidth;
-  const desktopMax = getDesktopImageMaxWidth(block);
-  return Math.min(optimalWidth, desktopMax);
-}
 
 function ensureLink(tagName, attrs = {}) {
   const hrefKey = attrs.href || '';
@@ -66,7 +44,7 @@ function addImagePreconnects(imageUrl) {
 }
 
 function preloadImage(imageUrl) {
-  if (!imageUrl) return;
+  if (!imageUrl || isImagePreloaded(imageUrl)) return;
   ensureLink('link', { rel: 'preload', as: 'image', href: imageUrl });
 }
 
@@ -107,20 +85,16 @@ function isPictureOnlyRow(row) {
 
 function setBackgroundFromRow(block, row) {
   const bgImg = row?.querySelector('img');
-  if (!bgImg) return;
+  const bgImageUrl = getMatchedPictureSrc(bgImg);
+  if (!bgImageUrl) return false;
 
-  const url = new URL(bgImg.src, window.location.href);
-  const { pathname } = url;
-  const optimalWidth = getOptimalImageSize();
-  const width = getDisplayImageWidth(block, optimalWidth);
-  const optimizedImageUrl = `${pathname}?width=${width}&format=webply&optimize=medium`;
-  block.style.setProperty('--bg-image', `url("${optimizedImageUrl}")`);
-
-  preloadImage(optimizedImageUrl);
-  addImagePreconnects(bgImg.src);
+  block.style.setProperty('--bg-image', `url("${bgImageUrl}")`);
+  preloadImage(bgImageUrl);
+  addImagePreconnects(bgImageUrl);
+  return true;
 }
 
-function classifyAndOptimizeCells(block, rows) {
+function classifyAndOptimizeCells(rows, hasBackground) {
   let pictureCellCount = 0;
   rows.forEach((row) => {
     const cells = Array.from(row.children);
@@ -147,21 +121,14 @@ function classifyAndOptimizeCells(block, rows) {
       const img = cell.querySelector('img');
       if (!img) return;
 
-      const srcUrl = new URL(img.src, window.location.href);
-      const { pathname } = srcUrl;
-      const optimalWidth = getOptimalImageSize();
-      const displayWidth = getDisplayImageWidth(block, optimalWidth);
-      const newSrc = `${pathname}?width=${displayWidth}&format=webply&optimize=medium`;
-      if (img.src !== newSrc) img.src = newSrc;
-      img.setAttribute('width', displayWidth);
-      img.setAttribute('height', Math.round(displayWidth * IMAGE_ASPECT_RATIO));
       img.setAttribute('decoding', 'async');
 
       if (shouldEagerLoad) {
+        const matchedSrc = getMatchedPictureSrc(img);
         img.setAttribute('loading', 'eager');
         img.setAttribute('fetchpriority', 'high');
-        addImagePreconnects(img.src);
-        if (pictureCellCount === 1) preloadImage(img.src);
+        addImagePreconnects(matchedSrc);
+        if (pictureCellCount === 1 && !hasBackground) preloadImage(matchedSrc);
       } else {
         img.setAttribute('loading', 'lazy');
         img.removeAttribute('fetchpriority');
@@ -193,8 +160,9 @@ export default async function decorate(block) {
   if (!initialRows.length) return;
 
   const backgroundRow = initialRows.find((row) => isPictureOnlyRow(row));
+  let hasBackground = false;
   if (backgroundRow) {
-    setBackgroundFromRow(block, backgroundRow);
+    hasBackground = setBackgroundFromRow(block, backgroundRow);
     backgroundRow.remove();
   }
 
@@ -227,7 +195,7 @@ export default async function decorate(block) {
   const numCols = firstContentRow ? firstContentRow.children.length : 0;
   if (numCols) block.classList.add(`width-${numCols}-columns`);
 
-  classifyAndOptimizeCells(block, Array.from(block.children));
+  classifyAndOptimizeCells(Array.from(block.children), hasBackground);
 
   if (['on', 'yes'].includes(getMetadata('marquee-inject-logo')?.toLowerCase())) {
     const logo = getBrandingLogoElement();

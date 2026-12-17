@@ -2,6 +2,8 @@ import { getLibs, toClassName, getIconElementDeprecated, getBrandingLogoElement,
 
 import {
   addAnimationToggle,
+  getMatchedPictureSrc,
+  isImagePreloaded,
   linkImage,
   transformLinkToAnimation,
 } from '../../scripts/utils/media.js';
@@ -288,12 +290,6 @@ function createCornerOverlays(cell) {
   setupCornerOverlayAnimation(cell);
 }
 
-function getOptimalImageSize() {
-  if (window.innerWidth <= 600) return 400; // Mobile (covers ~350px column + 170% scaling)
-  if (window.innerWidth <= 900) return 600; // Tablet (covers ~520px column)
-  return 900; // Desktop+ (covers 884px background area at 170% scaling)
-}
-
 // Add preconnect hints for faster CDN connections
 function addImagePreconnects(imageUrl) {
   if (!imageUrl) return;
@@ -319,9 +315,9 @@ function addImagePreconnects(imageUrl) {
 
 // A CSS background is only discovered after style recalc, so the browser fetches it late
 // and at low priority. For the marquee variants that background is the LCP element, so
-// preload it explicitly. Same shape as banner-bg.js and search-marquee.js.
+// preload it explicitly if scripts.js has not already preloaded it.
 function preloadBackgroundImage(imageUrl) {
-  if (!imageUrl || document.head.querySelector(`link[rel="preload"][href="${imageUrl}"]`)) return;
+  if (!imageUrl || isImagePreloaded(imageUrl)) return;
 
   const link = document.createElement('link');
   link.rel = 'preload';
@@ -363,22 +359,14 @@ export default async function decorate(block) {
     const background = rows.shift();
     const bgImg = background?.querySelector('img');
     block.firstElementChild?.remove();
-    if (bgImg) {
-      // Create optimized image URL for CSS background (immediate)
-      const url = new URL(bgImg.src, window.location.href);
-      const { pathname } = url;
-      const width = getOptimalImageSize();
-      const optimizedImageUrl = `${pathname}?width=${width}&format=webply&optimize=medium`;
-
-      // Set CSS variable for the optimized background image
-      block.style.setProperty('--bg-image', `url("${optimizedImageUrl}")`);
-
-      // This background is the LCP element - give it a high priority preload
-      preloadBackgroundImage(optimizedImageUrl);
+    const bgImageUrl = getMatchedPictureSrc(bgImg);
+    if (bgImageUrl) {
+      // Reuse the viewport-matched authored <picture> URL so CSS background hits the same cache
+      // entry as scripts.js's LCP preload.
+      block.style.setProperty('--bg-image', `url("${bgImageUrl}")`);
+      preloadBackgroundImage(bgImageUrl);
       bgPreloaded = true;
-
-      // Add preconnect immediately for background images
-      addImagePreconnects(bgImg.src);
+      addImagePreconnects(bgImageUrl);
     }
   }
 
@@ -528,46 +516,27 @@ export default async function decorate(block) {
           // Bg marquee blocks are always above the fold - apply critical optimizations
           const allImages = cell.querySelectorAll('img');
           allImages.forEach((img) => {
-            // Essential loading optimizations
             img.removeAttribute('loading');
             img.setAttribute('loading', 'eager');
-            img.setAttribute('fetchpriority', 'high');
-
-            // Image sizing optimization
-            const url = new URL(img.src, window.location.href);
-            const { pathname } = url;
-            const optimalWidth = getOptimalImageSize();
-
-            // Update src with better size and format
-            const newSrc = `${pathname}?width=${optimalWidth}&format=webply&optimize=medium`;
-            if (img.src !== newSrc) {
-              img.src = newSrc;
+            if (!bgPreloaded) {
+              img.setAttribute('fetchpriority', 'high');
+            } else {
+              img.removeAttribute('fetchpriority');
             }
-
-            // Update width/height attributes to match downloaded dimensions
-            img.setAttribute('width', optimalWidth);
-            img.setAttribute('height', Math.round(optimalWidth * (352 / 600))); // Maintain aspect ratio
           });
 
           // Add preconnect for faster CDN connections
           const firstImg = cell.querySelector('img');
-          if (firstImg) {
-            addImagePreconnects(firstImg.src);
+          const firstImgSrc = getMatchedPictureSrc(firstImg);
+          if (firstImgSrc) {
+            addImagePreconnects(firstImgSrc);
           }
 
           // Handle preload for first image only. When a background image exists it is the
           // LCP element and has already been preloaded above, so preloading this picture
           // too would only compete with it for bandwidth.
           if (pictureCellCount === 1 && !bgPreloaded) {
-            const preloadImg = cell.querySelector('img');
-            if (preloadImg?.src && !document.querySelector(`link[href="${preloadImg.src}"]`)) {
-              const link = document.createElement('link');
-              link.rel = 'preload';
-              link.fetchPriority = 'high';
-              link.as = 'image';
-              link.href = preloadImg.src;
-              document.head.appendChild(link);
-            }
+            preloadBackgroundImage(firstImgSrc);
           }
 
           // Delay decorative elements until main image loads to prioritize LCP
