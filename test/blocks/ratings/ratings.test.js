@@ -182,6 +182,31 @@ describe('Ratings Block - syncSubmitDisabledState (WCAG 2.4.7)', () => {
     expect(block.innerHTML).to.equal(snapshotHTML);
   });
 
+  it('cancels the click when aria-disabled is set', async () => {
+    await decorate(block);
+    await waitForSlider(block);
+
+    const textarea = block.querySelector('textarea');
+    const submit = block.querySelector('input[type=submit]');
+
+    textarea.setAttribute('required', 'true');
+    textarea.value = '';
+    textarea.dispatchEvent(new Event('input'));
+    expect(submit.getAttribute('aria-disabled')).to.equal('true');
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    submit.dispatchEvent(click);
+    expect(click.defaultPrevented).to.be.true;
+
+    textarea.value = 'Useful feedback';
+    textarea.dispatchEvent(new Event('input'));
+    expect(submit.hasAttribute('aria-disabled')).to.be.false;
+
+    const enabledClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+    submit.dispatchEvent(enabledClick);
+    expect(enabledClick.defaultPrevented).to.be.false;
+  });
+
   it('keyup on textarea also syncs aria-disabled state', async () => {
     await decorate(block);
     await waitForSlider(block);
