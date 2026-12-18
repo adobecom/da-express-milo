@@ -1,0 +1,53 @@
+# Branch previews: {branch}--da-express-milo--adobecom.aem.live. The .aem.page
+# host answers 401 to an anonymous browser, so captures use .aem.live.
+mechanism: aem-branch-preview
+# Installed by the engine only for this tenant's local preview, outside Git.
+tools:
+  aem:
+    package: '@adobe/aem-cli'
+    version: '16.20.5'
+pin_pattern: 'https://{branch}--da-express-milo--adobecom.aem.live{page}?martech=off'
+
+# Local serve (preferred): aem up on the diff-applied worktree, with page
+# content from main. The capture then shows the candidate code.
+local:
+  cmd: |
+    if ! command -v aem >/dev/null 2>&1; then
+      echo "AEM CLI is missing from the Piñata runtime PATH" >&2
+      exit 127
+    fi
+    exec aem up --port=3000 --no-open --stop-other --url https://main--da-express-milo--adobecom.aem.live
+  url: 'http://localhost:3000{page}?martech=off'
+  # Push the branch at verification time so the PR's After link resolves.
+  publish_branch: true
+
+# Pasted Express links on .aem.page are captured on .aem.live instead.
+capture_hosts:
+  - '--da-express-milo--adobecom.aem.live'
+  - host: '--da-express-milo--adobecom.aem.page'
+    capture_on: '--da-express-milo--adobecom.aem.live'
+
+# The visual gate picks one of these when the ticket names no page.
+surfaces:
+  - id: ratings
+    page: /express/feature/image/qr-code-generator
+    description: >-
+      QR code generator feature page with the ratings block at the bottom:
+      the star slider, its labels, the comment box and the submit flow.
+      Pick for changes to the ratings block or its shared slider helpers.
+    match: 'express/code/blocks/ratings/*'
+
+  - id: ratings-utils
+    page: /express/feature/image/qr-code-generator
+    description: >-
+      Same ratings block, for changes to the shared ratings helpers
+      (slider, hover stars, submit) used by ratings and quotes.
+    match: 'express/code/scripts/utils/ratings-utils*'
+
+  - id: templates
+    page: /express/templates/
+    description: >-
+      Templates browse page rendered by the template-x block: toolbar with the
+      small, medium and large grid toggles, sort and filters, and the template
+      grid. Pick for template-x changes.
+    match: 'express/code/blocks/template-x/*'
