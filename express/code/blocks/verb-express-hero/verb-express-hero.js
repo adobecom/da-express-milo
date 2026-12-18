@@ -116,6 +116,21 @@ const lanaOptions = {
   severity: 'error',
 };
 
+// The product redirects back with ?file_error=<reason> when its own file checks fail.
+// The reason is only used for analytics, so anything that isn't a short code is
+// recorded as 'unknown' rather than stripped, to keep free text (e.g. PII) out.
+const FILE_ERROR_PARAM = 'file_error';
+const FILE_ERROR_REASON_PATTERN = /^[a-z0-9_-]{1,50}$/;
+
+function consumeFileErrorParam() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has(FILE_ERROR_PARAM)) return null;
+  const reason = url.searchParams.get(FILE_ERROR_PARAM).toLowerCase();
+  url.searchParams.delete(FILE_ERROR_PARAM);
+  window.history.replaceState(window.history.state, '', url);
+  return FILE_ERROR_REASON_PATTERN.test(reason) ? reason : 'unknown';
+}
+
 const ICONS = {
   INFO_ICON: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><path id="Path_127061" data-name="Path 127061" d="M9,8A1,1,0,0,0,8,9v4a1,1,0,0,0,2,0V9A1,1,0,0,0,9,8Z" fill="currentColor"/><circle id="Ellipse_24720" data-name="Ellipse 24720" cx="1.5" cy="1.5" r="1.5" transform="translate(7.5 4)" fill="currentColor"/><path id="Path_127062" data-name="Path 127062" d="M9,0a9,9,0,1,0,9,9A9,9,0,0,0,9,0ZM9,16a7,7,0,1,1,7-7A7,7,0,0,1,9,16Z" fill="currentColor"/></svg>',
   CLOSE_ICON: '<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><g clip-path="url(#clip0_15746_2423)"><g clip-path="url(#clip1_15746_2423)"><path fill-rule="evenodd" clip-rule="evenodd" d="M17.2381 15.9994L19.6944 13.5434C19.8586 13.3793 19.9509 13.1566 19.9509 12.9245C19.951 12.6923 19.8588 12.4696 19.6946 12.3054C19.5305 12.1412 19.3078 12.0489 19.0757 12.0488C18.8435 12.0488 18.6208 12.141 18.4566 12.3051L16.0002 14.7615L13.5435 12.3051C13.3793 12.141 13.1566 12.0489 12.9245 12.049C12.6923 12.0491 12.4697 12.1414 12.3057 12.3056C12.1416 12.4698 12.0495 12.6925 12.0496 12.9246C12.0497 13.1568 12.142 13.3794 12.3062 13.5434L14.7622 15.9994L12.3062 18.4555C12.1427 18.6197 12.051 18.8421 12.0512 19.0738C12.0515 19.3055 12.1436 19.5277 12.3074 19.6916C12.4711 19.8556 12.6933 19.9478 12.925 19.9482C13.1567 19.9486 13.3791 19.8571 13.5435 19.6938L16.0002 17.2374L18.4566 19.6938C18.6208 19.8579 18.8435 19.9501 19.0756 19.9501C19.3078 19.95 19.5305 19.8577 19.6946 19.6935C19.8588 19.5293 19.9509 19.3066 19.9509 19.0745C19.9509 18.8423 19.8586 18.6196 19.6944 18.4555L17.2381 15.9994Z" fill="white"/></g></g><defs><clipPath id="clip0_15746_2423"><rect width="8" height="8" fill="white" transform="translate(12 12)"/></clipPath><clipPath id="clip1_15746_2423"><rect width="8" height="8" fill="white" transform="translate(12 12)"/></clipPath></defs></svg>',
@@ -250,13 +265,16 @@ window.analytics = window.analytics || {
 };
 
 async function loadAnalyticsAfterLCP(analyticsData) {
-  const { verb, userAttempts } = analyticsData;
+  const { verb, userAttempts, fileErrorReason } = analyticsData;
   try {
     const analyticsModule = await import('../../scripts/utils/verb-analytics.js');
     const { default: verbAnalytics, sendAnalyticsToSplunk } = analyticsModule;
     window.analytics.verbAnalytics = verbAnalytics;
     window.analytics.sendAnalyticsToSplunk = sendAnalyticsToSplunk;
     window.analytics.verbAnalytics('landing:shown', verb, { userAttempts });
+    if (fileErrorReason) {
+      window.analytics.verbAnalytics('error:file_error', verb, { userAttempts, errorInfo: fileErrorReason });
+    }
   } catch (error) {
     window.lana?.log(
       `Error Code: Unknown, Status: 'Unknown', Message: Analytics import failed: ${error.message} on ${verb}`,
@@ -358,6 +376,7 @@ export default async function decorate(element) {
 
   // Initialize analytics - track attempts for analytics data (no UI changes based on attempts)
   const userAttempts = getVerbKey(`${VERB}_attempts`);
+  const fileErrorReason = consumeFileErrorParam();
   let noOfFiles = null;
 
   function mergeData(eventData = {}) {
@@ -371,7 +390,7 @@ export default async function decorate(element) {
     }
   }
   runWhenDocumentIsReady(() => {
-    window.dispatchEvent(new CustomEvent('analyticsLoad', { detail: { verb: VERB, userAttempts } }));
+    window.dispatchEvent(new CustomEvent('analyticsLoad', { detail: { verb: VERB, userAttempts, fileErrorReason } }));
   });
 
   // Converts the authored "Create your resume" link into a proper button
@@ -648,6 +667,13 @@ export default async function decorate(element) {
       );
     }
   };
+  if (fileErrorReason) {
+    handleError({
+      code: FILE_ERROR_PARAM,
+      message: window.mph?.['verb-dropzone-file-error'],
+      info: fileErrorReason,
+    }, true, lanaOptions);
+  }
   if (useFileUpload && fileInput) {
     const dragOverlay = buildDragOverlay(window.mph?.['verb-dropzone-drag-overlay'] || '');
     document.body.append(dragOverlay);

@@ -200,6 +200,49 @@ describe('verb-express-hero', () => {
     expect(legal).to.include('Review the Terms of Use and Privacy Policy.');
     expect(legal).not.to.include('Standard legal copy.');
   });
+
+  describe('file_error param', () => {
+    const originalUrl = window.location.href;
+    let analyticsDetail;
+    const onAnalyticsLoad = (e) => { analyticsDetail = e.detail; };
+
+    async function prepWithParams(search) {
+      window.history.replaceState(null, '', `${window.location.pathname}${search}`);
+      window.mph['verb-dropzone-file-error'] = 'Your file could not be processed.';
+      analyticsDetail = null;
+      window.addEventListener('analyticsLoad', onAnalyticsLoad);
+      return prepBlock('./mocks/default.html', 'stylize-transform');
+    }
+
+    afterEach(() => {
+      window.removeEventListener('analyticsLoad', onAnalyticsLoad);
+      window.history.replaceState(null, '', originalUrl);
+    });
+
+    it('shows the error toast, passes the reason to analytics and removes the param', async () => {
+      const block = await prepWithParams('?foo=1&file_error=Page_Limit_Exceeded');
+      const error = block.querySelector('.error');
+      expect(error.classList.contains('hide')).to.be.false;
+      expect(error.textContent).to.equal('Your file could not be processed.');
+      expect(analyticsDetail.fileErrorReason).to.equal('page_limit_exceeded');
+      expect(window.location.search).to.equal('?foo=1');
+    });
+
+    ['jane@example.com', '', 'a'.repeat(51)].forEach((value) => {
+      it(`records "${value.slice(0, 12)}" as unknown`, async () => {
+        const block = await prepWithParams(`?file_error=${encodeURIComponent(value)}`);
+        expect(block.querySelector('.error.hide')).to.not.exist;
+        expect(analyticsDetail.fileErrorReason).to.equal('unknown');
+        expect(window.location.search).to.equal('');
+      });
+    });
+
+    it('does nothing without the param', async () => {
+      const block = await prepWithParams('');
+      expect(block.querySelector('.error.hide')).to.exist;
+      expect(analyticsDetail.fileErrorReason).to.be.null;
+    });
+  });
 });
 
 describe('verb-express-hero resume fork', () => {
