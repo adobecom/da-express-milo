@@ -64,7 +64,6 @@ main .wayfinder h1, main .wayfinder h2, main .wayfinder h3, main .wayfinder h4, 
     font-weight: 600;
     line-height: var(--body-line-height);
     cursor: pointer;
-    transition: background-color 0.3s, color 0.3s, border 0.3s;
     border-width: var(--spacing-50);
     border-style: solid;
     overflow: hidden;
@@ -77,6 +76,10 @@ main .wayfinder h1, main .wayfinder h2, main .wayfinder h3, main .wayfinder h4, 
     color: var(--color-white);
     background-color: var(--color-black);
     border-color: var(--color-black);
+}
+
+.wayfinder.wayfinder-ready .cta-row a.wayfinder-cta:any-link {
+    transition: background-color 0.3s, color 0.3s, border 0.3s;
 }
 
 .wayfinder.dark .cta-row a.wayfinder-cta:any-link {
