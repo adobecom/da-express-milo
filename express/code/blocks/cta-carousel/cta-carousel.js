@@ -256,6 +256,12 @@ export default async function decorate(block) {
     ({ replaceKey } = placeholders);
   });
 
+  if (block.classList.contains('color')) {
+    const { default: decorateColorCarousel } = await import('./color-carousel.js');
+    await decorateColorCarousel(block, { createTag, getConfig, replaceKey });
+    return;
+  }
+
   const payload = constructPayload(block);
   decorateHeading(block, payload);
   await decorateCards(block, payload);
