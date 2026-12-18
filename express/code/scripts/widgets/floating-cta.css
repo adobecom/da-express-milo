@@ -20,6 +20,32 @@ html:has(
     scroll-padding-bottom: 150px;
 }
 
+/* Below 900px the Branch banner bumps the overlay to 150px + 76px. */
+@media screen and (max-width: 899px) {
+    html:has(
+        body.branch-banner-is-active[data-device="mobile"]
+        .floating-button-wrapper[data-audience="mobile"]:not(
+            .floating-button--hidden,
+            .floating-button--suppressed,
+            .floating-button--hero-suppressed,
+            .floating-button--mini-editor-suppressed
+        ),
+        body.branch-banner-is-active[data-device="desktop"]
+        .floating-button-wrapper[data-audience="desktop"]:is(
+            .floating-button--above-the-fold,
+            .floating-button--below-the-fold
+        ):not(
+            .floating-button--hidden,
+            .floating-button--suppressed,
+            .floating-button--hero-suppressed,
+            .floating-button--mini-editor-suppressed,
+            .floating-button--short-viewport-inline
+        )
+    ) {
+        scroll-padding-bottom: 226px;
+    }
+}
+
 .floating-button-wrapper {
     position: fixed;
     left: 0;
