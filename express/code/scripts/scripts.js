@@ -623,6 +623,14 @@ function needsContentReplace(main) {
   return hashLinkToMetadata || CONTENT_REPLACE_MARKERS.test(main.innerHTML);
 }
 
+export async function loadAreaSafely(loadArea) {
+  try {
+    await loadArea();
+  } catch (error) {
+    window.lana?.log(`loadArea failed: ${error?.message || error}`, { tags: 'scripts, loadArea', severity: 'error' });
+  }
+}
+
 async function loadPage() {
   const {
     loadArea,
@@ -704,7 +712,7 @@ async function loadPage() {
     icon.dataset.svgInjected = 'true';
   });
 
-  await loadArea();
+  await loadAreaSafely(loadArea);
   stopFixedTopOffsetTracking?.();
   stopFixedTopOffsetTracking = await trackFixedTopOffset(config);
 
