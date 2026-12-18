@@ -422,7 +422,8 @@ describe('Color Image Contrast Checker placeholders and composition', function c
     expect(pattern.content).to.equal('""');
     expect(pattern.backgroundImage.match(/linear-gradient/g)).to.have.length(4);
     expect(pattern.backgroundImage).to.include('rgb(204, 204, 204)');
-    expect(pattern.backgroundSize).to.equal('20px 20px, 20px 20px, 20px 20px, 20px 20px');
+    // Chrome 159+ no longer repeats a single authored size once per background layer.
+    expect(new Set(pattern.backgroundSize.split(', '))).to.deep.equal(new Set(['20px 20px']));
     expect(pattern.backgroundPosition).to.equal('0px 0px, 0px 10px, 10px -10px, -10px 0px');
     expect(pattern.opacity).to.equal('0');
     expect(pattern.pointerEvents).to.equal('none');
