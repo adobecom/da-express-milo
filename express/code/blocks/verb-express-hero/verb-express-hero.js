@@ -482,9 +482,10 @@ export default async function decorate(element) {
   const genAIurl = window.mph?.['verb-widget-genai-terms-url'] || `https://www.adobe.com${locale.prefix}/legal/licenses-terms/adobe-gen-ai-user-guidelines.html`;
   const mph = window.mph || {};
   const legalPart1 = mph['verb-dropzone-legal'] || mph['verb-widget-legal'];
-  const legalPart2 = limits?.genAI
-    ? (mph['verb-dropzone-legal-2-ai'] || mph['verb-widget-legal-2-ai'])
-    : (mph['verb-dropzone-legal-2'] || mph['verb-widget-legal-2']);
+  const legal2Key = limits?.genAI ? 'legal-2-ai' : 'legal-2';
+  const legalPart2 = mph[`verb-dropzone-${VERB}-${legal2Key}`]
+    || mph[`verb-dropzone-${legal2Key}`]
+    || mph[`verb-widget-${legal2Key}`];
   const legalText = createTag('div', { class: 'verb-dropzone-legal' });
   const legalPart1El = createTag('p', {}, legalPart1);
   const legalPart2El = createTag('p', {}, legalPart2);
@@ -493,19 +494,26 @@ export default async function decorate(element) {
     ['verb-widget-privacy-policy', ppURL],
     ...(limits?.genAI ? [['verb-widget-genai-guidelines', genAIurl]] : []),
   ];
-  // Build the linked paragraph from text/anchor nodes (no innerHTML).
-  let remaining = legalPart2El.textContent;
+  // Build the linked paragraph from text/anchor nodes (no innerHTML),
+  // linking phrases in the order they appear in the authored copy.
+  const fullText = legalPart2El.textContent;
   legalPart2El.textContent = '';
-  legalLinks.forEach(([key, url]) => {
-    const linkText = window.mph?.[key];
-    const idx = linkText ? remaining.indexOf(linkText) : -1;
-    if (idx === -1) return;
-    legalPart2El.append(document.createTextNode(remaining.slice(0, idx)));
+  const linkMatches = legalLinks
+    .map(([key, url]) => {
+      const linkText = window.mph?.[key];
+      return { linkText, url, idx: linkText ? fullText.indexOf(linkText) : -1 };
+    })
+    .filter(({ idx }) => idx !== -1)
+    .sort((a, b) => a.idx - b.idx);
+  let cursor = 0;
+  linkMatches.forEach(({ linkText, url, idx }) => {
+    if (idx < cursor) return;
+    legalPart2El.append(document.createTextNode(fullText.slice(cursor, idx)));
     const a = createTag('a', { class: 'verb-dropzone-legal-url', target: '_blank', href: url }, linkText);
     legalPart2El.append(a);
-    remaining = remaining.slice(idx + linkText.length);
+    cursor = idx + linkText.length;
   });
-  legalPart2El.append(document.createTextNode(remaining));
+  legalPart2El.append(document.createTextNode(fullText.slice(cursor)));
   const tooltipContent = window.mph?.['verb-widget-tool-tip'] || '';
   const infoIcon = createTag('button', {
     class: 'info-icon milo-tooltip top',

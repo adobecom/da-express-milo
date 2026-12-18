@@ -18,6 +18,7 @@ const {
   initResumeFork,
   flagResumeFork,
   RESUME_FORK_MODAL_ID,
+  LIMITS,
 } = await import('../../../express/code/blocks/verb-express-hero/verb-express-hero.js');
 
 const styleSheets = [
@@ -33,9 +34,10 @@ await Promise.all(styleSheets.map((href) => new Promise((resolve, reject) => {
   document.head.append(link);
 })));
 
-async function prepBlock(filePath) {
+async function prepBlock(filePath, verb) {
   const html = await readFile({ path: filePath });
   const fixture = new DOMParser().parseFromString(html, 'text/html');
+  if (verb) fixture.querySelector('.verb-express-hero').classList.add(verb);
   document.body.replaceChildren(
     ...[...fixture.body.childNodes].map((node) => document.importNode(node, true)),
   );
@@ -176,6 +178,70 @@ describe('verb-express-hero', () => {
     expect(footer).to.exist;
     expect(footer.querySelector('.verb-dropzone-legal')).to.exist;
     expect(footer.querySelector('.info-icon')).to.exist;
+  });
+
+  it('uses the resume-specific GenAI legal copy over the shared value', async () => {
+    window.mph['verb-dropzone-resume-builder-legal-2-ai'] = 'Resume Terms of Use and Privacy Policy.';
+    const block = await prepBlock('./mocks/default.html');
+    const legal = block.querySelector('.verb-dropzone-legal').textContent;
+    expect(legal).to.include('Resume Terms of Use and Privacy Policy.');
+    expect(legal).not.to.include('Review the');
+  });
+
+  describe('non-GenAI verbs', () => {
+    const verb = 'test-non-genai-verb';
+
+    beforeEach(() => {
+      LIMITS[verb] = { ...LIMITS['resume-builder'], genAI: false };
+      window.mph['verb-widget-genai-guidelines'] = 'Generative AI User Guidelines';
+      window.mph['verb-dropzone-legal-2'] = 'Shared Terms of Use and Privacy Policy.';
+    });
+
+    afterEach(() => {
+      delete LIMITS[verb];
+    });
+
+    it('prefers the per-verb legal copy, without a GenAI link', async () => {
+      window.mph[`verb-dropzone-${verb}-legal-2`] = 'Per-verb Terms of Use and Privacy Policy.';
+      const block = await prepBlock('./mocks/default.html', verb);
+      const legal = block.querySelector('.verb-dropzone-legal');
+      expect(legal.textContent).to.include('Per-verb Terms of Use and Privacy Policy.');
+      expect(legal.textContent).not.to.include('Shared');
+      expect(legal.textContent).not.to.include('Review the');
+      expect(legal.querySelector('a[href*="gen-ai-user-guidelines"]')).not.to.exist;
+    });
+  });
+
+  describe('GenAI verbs', () => {
+    const genAIVerb = 'test-genai-verb';
+
+    beforeEach(() => {
+      LIMITS[genAIVerb] = { ...LIMITS['resume-builder'], genAI: true };
+      window.mph['verb-widget-genai-guidelines'] = 'Generative AI User Guidelines';
+      window.mph['verb-dropzone-legal-2-ai'] = 'Review the Terms of Use, Generative AI User Guidelines, and Privacy Policy.';
+    });
+
+    afterEach(() => {
+      delete LIMITS[genAIVerb];
+    });
+
+    it('uses the shared GenAI legal copy and links all three phrases in order', async () => {
+      window.mph['verb-widget-terms-of-use'] = 'Terms of Use';
+      window.mph['verb-widget-privacy-policy'] = 'Privacy Policy';
+      const block = await prepBlock('./mocks/default.html', genAIVerb);
+      const legal = block.querySelector('.verb-dropzone-legal');
+      expect(legal.textContent).to.include('Review the Terms of Use, Generative AI User Guidelines, and Privacy Policy.');
+      const links = [...legal.querySelectorAll('a.verb-dropzone-legal-url')].map((a) => a.textContent);
+      expect(links).to.deep.equal(['Terms of Use', 'Generative AI User Guidelines', 'Privacy Policy']);
+    });
+
+    it('prefers the per-verb GenAI legal copy over the shared value', async () => {
+      window.mph[`verb-dropzone-${genAIVerb}-legal-2-ai`] = 'Per-verb Generative AI User Guidelines copy.';
+      const block = await prepBlock('./mocks/default.html', genAIVerb);
+      const legal = block.querySelector('.verb-dropzone-legal').textContent;
+      expect(legal).to.include('Per-verb Generative AI User Guidelines copy.');
+      expect(legal).not.to.include('Review the');
+    });
   });
 
   it('appends a hidden error state to the block', async () => {
