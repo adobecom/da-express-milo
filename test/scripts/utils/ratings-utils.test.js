@@ -1,5 +1,7 @@
 import { expect } from '@esm-bundle/chai';
+import sinon from 'sinon';
 import { setLibs } from '../../../express/code/scripts/utils.js';
+import { waitFor } from '../../helpers/waitfor.js';
 import {
   populateStars,
   hasRated,
@@ -9,6 +11,7 @@ import {
   fetchRatingsData,
   submitRating,
   sliderFunctionality,
+  createRatingSlider,
   RATINGS_CONFIG,
 } from '../../../express/code/scripts/utils/ratings-utils.js';
 
@@ -179,6 +182,71 @@ describe('Ratings Utils', () => {
     it('should handle empty options', () => {
       const block = document.createElement('div');
       expect(() => sliderFunctionality(block, {})).to.throw();
+    });
+  });
+
+  describe('slider path does not auto-submit and submits explicitly', () => {
+    let clock;
+
+    before(() => {
+      setLibs('/test/mocks/libs', { hostname: 'prod.example.com', search: '' });
+    });
+
+    after(() => {
+      setLibs('/libs');
+    });
+
+    afterEach(() => {
+      if (clock) clock.restore();
+      clock = null;
+      localStorage.removeItem('ccxActionRatingsFeedbacktestSheet');
+      document.body.replaceChildren();
+    });
+
+    const setup = async () => {
+      const { container } = await createRatingSlider('', 'h3');
+      const form = document.createElement('form');
+      const onSubmit = sinon.spy((e) => e.preventDefault());
+      form.addEventListener('submit', onSubmit);
+      form.append(container);
+      document.body.append(form);
+      sliderFunctionality(container, { sheetCamelCase: 'testSheet', ratings: RATINGS_CONFIG });
+      return { container, onSubmit };
+    };
+
+    it('keeps feedback visible at 5 stars and submits only on click', async () => {
+      const { container, onSubmit } = await setup();
+      const input = container.querySelector('input[type=range]');
+      const commentBox = container.querySelector('.slider-comment');
+      clock = sinon.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+
+      input.value = '5';
+      input.dispatchEvent(new Event('change'));
+      await clock.tickAsync(20000);
+      clock.restore();
+      clock = null;
+
+      expect(onSubmit.called).to.be.false;
+      expect(window.ratingSubmitCountdown).to.not.be.ok;
+      expect(container.querySelector('.timer')).to.be.null;
+      expect(commentBox.classList.contains('comment--appear')).to.be.true;
+      expect(commentBox.classList.contains('submit--appear')).to.be.true;
+
+      container.querySelector('input[type=submit]').click();
+      expect(onSubmit.calledOnce).to.be.true;
+    });
+
+    it('requires feedback and shows submit at 2 stars', async () => {
+      const { container } = await setup();
+      const input = container.querySelector('input[type=range]');
+      input.value = '2';
+      input.dispatchEvent(new Event('change'));
+
+      // required is applied after the async placeholder lookups in updateSliderValue
+      await waitFor(() => container.querySelector('textarea').hasAttribute('required'), 5000, 20)
+        .catch(() => {});
+      expect(container.querySelector('textarea').hasAttribute('required')).to.be.true;
+      expect(container.querySelector('.slider-comment').classList.contains('submit--appear')).to.be.true;
     });
   });
 

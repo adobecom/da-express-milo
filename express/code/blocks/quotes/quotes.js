@@ -1,5 +1,5 @@
 // eslint-disable-next-line import/no-unresolved
-import { getLibs, getFixedTopOffset, addTempWrapperDeprecated, getLottie, lazyLoadLottiePlayer, toClassName } from '../../scripts/utils.js';
+import { getLibs, getFixedTopOffset, addTempWrapperDeprecated, lazyLoadLottiePlayer, toClassName } from '../../scripts/utils.js';
 import loadCarousel from '../../scripts/utils/load-carousel.js';
 import {
   fetchRatingsData,
@@ -109,63 +109,6 @@ async function createQuotesRatings({
     const hoverRating = await createHoverStarRating({
       ratings: RATINGS_CONFIG,
       onRatingSelect: async (rating) => {
-        // Create a single timer instance at the hover rating level
-        const timerAnimation = createTag('div', { class: 'timer' });
-
-        // Countdown function to manage the timer
-        const countdown = (bool, ratingValue) => {
-          if (bool) {
-            // Remove any existing timer
-            const existingTimer = hoverRating.querySelector('.timer');
-            if (existingTimer) {
-              existingTimer.remove();
-            }
-
-            // Add timer to current star element
-            const currentStar = hoverRating.querySelector(`[data-rating="${ratingValue}"]`);
-            const hoverStars = hoverRating.querySelector('.hover-stars');
-            if (currentStar && hoverStars) {
-              hoverStars.appendChild(timerAnimation);
-            }
-
-            timerAnimation.innerHTML = getLottie(
-              'countdown',
-              '/express/code/blocks/ratings/countdown.json',
-              false,
-              true,
-              false,
-              false,
-            );
-
-            let counter = 10;
-            window.ratingSubmitCountdown = setInterval(() => {
-              if (counter > 0) {
-                counter -= 1;
-              } else {
-                clearInterval(window.ratingSubmitCountdown);
-                window.ratingSubmitCountdown = null;
-                const submit = hoverRating.querySelector('input[type="submit"]');
-                if (submit) {
-                  submit.click();
-                }
-              }
-            }, 920);
-          } else if (window.ratingSubmitCountdown) {
-            clearInterval(window.ratingSubmitCountdown);
-            window.ratingSubmitCountdown = null;
-            timerAnimation.remove();
-          }
-        };
-
-        // Function to clean up previous rating state
-        const cleanupPreviousRating = () => {
-          // Clear any existing timer
-          countdown(false);
-        };
-
-        // Clean up previous rating state
-        cleanupPreviousRating();
-
         // Wait for the next tick to ensure the comment box is in the DOM
         await new Promise((resolve) => { setTimeout(resolve, 0); });
 
@@ -184,7 +127,6 @@ async function createQuotesRatings({
 
         textarea.addEventListener('input', () => {
           if (textarea.value !== '') {
-            countdown(false);
             textarea.classList.remove('invalid');
           }
         });
@@ -227,17 +169,6 @@ async function createQuotesRatings({
           }
         };
         submit.addEventListener('click', handleSubmit);
-
-        // Start countdown if feedback not required
-        const ratingConfig = RATINGS_CONFIG[rating - 1];
-        if (!ratingConfig.feedbackRequired) {
-          countdown(true, rating);
-        }
-
-        // Add event listeners for timer control
-        textarea.addEventListener('focus', () => {
-          countdown(false);
-        });
       },
     });
     wrapper.appendChild(hoverRating);

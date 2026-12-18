@@ -248,17 +248,51 @@ describe('Ratings Block - slider interactions', () => {
     await decorate(block);
     await waitForSlider(block);
 
-    const input = block.querySelector('input[type=range]');
-    const commentBox = block.querySelector('.slider-comment');
-    input.value = '3';
-    input.dispatchEvent(new Event('change'));
+    // The block may re-render when ratings data arrives, so query the live DOM each time.
+    const start = Date.now();
+    let commentBox;
+    do {
+      const input = block.querySelector('input[type=range]');
+      input.value = '3';
+      input.dispatchEvent(new Event('change'));
+      commentBox = block.querySelector('.slider-comment');
+      if (commentBox.classList.contains('submit--appear')) break;
+      await new Promise((r) => { setTimeout(r, 100); });
+    } while (Date.now() - start < 3000);
 
     expect(commentBox.classList.contains('submit--appear')).to.be.true;
     expect(commentBox.classList.contains('comment--appear')).to.be.true;
-    expect(window.ratingSubmitCountdown).to.be.null;
+    expect(window.ratingSubmitCountdown).to.not.be.ok;
   });
 
-  it('countdown: starts interval for non-feedback-required rating (4 stars)', async () => {
+  [4, 5].forEach((value) => {
+    it(`does not auto-submit ${value} star rating after elapsed time`, async () => {
+      await decorate(block);
+      await waitForSlider(block);
+      const fetchStub = sinon.stub(window, 'fetch').callsFake(
+        async () => new Response('{}', { status: 200 }),
+      );
+      const clock = sinon.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+
+      const input = block.querySelector('input[type=range]');
+      const commentBox = block.querySelector('.slider-comment');
+      input.value = String(value);
+      input.dispatchEvent(new Event('change'));
+      await clock.tickAsync(20000);
+      clock.restore();
+
+      expect(fetchStub.getCalls().filter((c) => String(c.args[0]).includes('/reviews'))).to.have.length(0);
+      expect(block.classList.contains('submitted')).to.be.false;
+      expect(block.querySelector('.timer')).to.be.null;
+      expect(window.ratingSubmitCountdown).to.not.be.ok;
+      // Feedback stays visible until manual submit
+      expect(commentBox.classList.contains('comment--appear')).to.be.true;
+      expect(commentBox.classList.contains('submit--appear')).to.be.true;
+      expect(block.querySelector('form')).to.exist;
+    });
+  });
+
+  it('enables submit for 4 stars without a comment', async () => {
     await decorate(block);
     await waitForSlider(block);
 
@@ -266,21 +300,52 @@ describe('Ratings Block - slider interactions', () => {
     input.value = '4';
     input.dispatchEvent(new Event('change'));
 
-    expect(window.ratingSubmitCountdown).to.not.be.null;
+    const textarea = block.querySelector('textarea');
+    const submit = block.querySelector('input[type=submit]');
+    expect(textarea.value).to.equal('');
+    expect(textarea.hasAttribute('required')).to.be.false;
+    expect(submit.hasAttribute('aria-disabled')).to.be.false;
   });
 
-  it('countdown: clears interval when switching from 4-star to 3-star', async () => {
+  it('submits rating on explicit submit click', async () => {
     await decorate(block);
     await waitForSlider(block);
+    const fetchStub = sinon.stub(window, 'fetch').callsFake(
+      async () => new Response('{}', { status: 200 }),
+    );
 
     const input = block.querySelector('input[type=range]');
     input.value = '4';
     input.dispatchEvent(new Event('change'));
-    expect(window.ratingSubmitCountdown).to.not.be.null;
+    block.querySelector('input[type=submit]').click();
 
-    input.value = '3';
+    const start = Date.now();
+    while (!block.classList.contains('submitted') && Date.now() - start < 4000) {
+      await new Promise((r) => { setTimeout(r, 50); });
+    }
+    const posts = fetchStub.getCalls().filter((c) => String(c.args[0]).includes('/reviews'));
+    expect(posts).to.have.length(1);
+    expect(JSON.parse(posts[0].args[1].body).rating).to.equal(4);
+    expect(block.classList.contains('submitted')).to.be.true;
+  });
+
+  it('still blocks submission when feedback is required and empty', async () => {
+    await decorate(block);
+    await waitForSlider(block);
+    const fetchStub = sinon.stub(window, 'fetch').callsFake(
+      async () => new Response('{}', { status: 200 }),
+    );
+
+    const input = block.querySelector('input[type=range]');
+    input.value = '2';
     input.dispatchEvent(new Event('change'));
-    expect(window.ratingSubmitCountdown).to.be.null;
+    const submit = block.querySelector('input[type=submit]');
+    submit.click();
+    await new Promise((r) => { setTimeout(r, 200); });
+
+    expect(submit.getAttribute('aria-disabled')).to.equal('true');
+    expect(fetchStub.getCalls().filter((c) => String(c.args[0]).includes('/reviews'))).to.have.length(0);
+    expect(block.classList.contains('submitted')).to.be.false;
   });
 
   it('updateSliderStyle: called on window resize without error', async () => {
@@ -424,22 +489,15 @@ describe('Ratings Block - slider interactions', () => {
     expect(input.value).to.equal('3');
   });
 
-  it('textarea focus stops countdown and shows submit section', async () => {
+  it('textarea focus shows submit section', async () => {
     await decorate(block);
     await waitForSlider(block);
 
-    const input = block.querySelector('input[type=range]');
     const textarea = block.querySelector('textarea');
     const commentBox = block.querySelector('.slider-comment');
 
-    // Start countdown with a non-feedback-required star
-    input.value = '4';
-    input.dispatchEvent(new Event('change'));
-    expect(window.ratingSubmitCountdown).to.not.be.null;
-
     textarea.dispatchEvent(new Event('focus'));
 
-    expect(window.ratingSubmitCountdown).to.be.null;
     expect(commentBox.classList.contains('submit--appear')).to.be.true;
   });
 
