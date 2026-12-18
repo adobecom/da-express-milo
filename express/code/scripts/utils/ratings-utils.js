@@ -451,6 +451,8 @@ export function updateSliderStyle(block, value) {
  * @param {Object} options.ratingConfig - Rating configuration
  * @param {HTMLElement} options.target - Target element for positioning
  * @param {HTMLElement} options.container - Container element for positioning
+ * @param {Function} [options.isStale] - Checked after the lookups resolve; when it returns
+ * true the tooltip is left untouched
  * @returns {Promise<void>}
  */
 async function updateTooltip({
@@ -460,10 +462,12 @@ async function updateTooltip({
   ratingConfig,
   target,
   container,
+  isStale,
 }) {
   const placeholders = await import(`${getLibs()}/features/placeholders.js`);
   const ratingText = await placeholders.replaceKey(ratingConfig.ratingKey, getConfig());
   const labelText = await placeholders.replaceKey(ratingConfig.textKey, getConfig());
+  if (isStale?.()) return;
   // Clear and reinitialize the tooltip image
   tooltipImg.innerHTML = '';
   const iconElement = getIconElementDeprecated(ratingConfig.img);
@@ -588,7 +592,8 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
       manageRatingTimer({
         start: true,
         container: commentBox,
-        target: stars[Math.round(parseFloat(input.value)) - 1],
+        // the shared slider renders a single .stars element, so ratings above it reuse the last one
+        target: stars[Math.round(parseFloat(input.value)) - 1] ?? stars[stars.length - 1],
         onComplete: () => submit.click(),
       });
     } else {
@@ -612,7 +617,9 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
   };
 
   // Updates the value of the slider and tooltip
+  let userChanged = false;
   const updateSliderValue = async (snap = true) => {
+    userChanged = true;
     countdown(false);
     let val = parseFloat(input.value) ?? 0;
     const index = Math.round(val);
@@ -628,6 +635,10 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
       tooltipText,
       ratingConfig: ratings[index - 1],
     });
+
+    const valueText = tooltipText.textContent;
+    if (valueText) input.setAttribute('aria-valuetext', valueText);
+    else input.removeAttribute('aria-valuetext');
 
     const placeholders = await import(`${getLibs()}/features/placeholders.js`);
     textareaLabel.textContent = await placeholders.replaceKey(
@@ -673,13 +684,9 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
     }
   };
 
+  // The native range step has already moved the value by one on keydown.
   input.addEventListener('keyup', (e) => {
-    if (e.code === 'ArrowLeft' || e.code === 'ArrowDown') {
-      input.value -= 1;
-      updateSliderValue();
-      scrollToScrollAnchor();
-    } else if (e.code === 'ArrowRight' || e.code === 'ArrowUp') {
-      input.value += 1;
+    if (['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'].includes(e.code)) {
       updateSliderValue();
       scrollToScrollAnchor();
     }
@@ -744,8 +751,32 @@ export function sliderFunctionality(block, { sheetCamelCase, ratings }) {
       input.value = localStorageRating;
       commentBox.classList.add('comment--appear');
       updateSliderValue();
+      return;
     }
   }
+
+  // Presentation-only: sync value, tooltip, announcement and stars without rating or storing
+  (async () => {
+    const index = Math.min(5, Math.max(1, Math.round(parseFloat(input.value)) || 5));
+    input.value = index;
+    const config = ratings[index - 1];
+    if (!config) return;
+    await updateTooltip({
+      tooltip,
+      tooltipImg,
+      tooltipText,
+      ratingConfig: config,
+      isStale: () => userChanged,
+    });
+    if (userChanged) return;
+    const valueText = tooltipText.textContent;
+    if (valueText && !valueText.includes('undefined')) {
+      input.setAttribute('aria-valuetext', valueText);
+    }
+    ratings.forEach((obj) => block.classList.remove(obj.class));
+    block.classList.add(config.class);
+    updateSliderStyle(block, input.value);
+  })();
 }
 
 /**
@@ -764,7 +795,7 @@ export async function createRatingSlider(title, headingTag = 'h3') {
   const sliderContainer = createTag('div', { class: 'ratings-slider' });
   const slider = createTag('div', { class: 'slider' });
   const stars = createTag('div', { class: 'stars' });
-  const input = createTag('input', { type: 'range', min: '1', max: '5', value: '1' });
+  const input = createTag('input', { type: 'range', min: '1', max: '5', value: '5' });
   const sliderFill = createTag('div', { class: 'slider-fill' });
   const tooltip = createTag('div', { class: 'tooltip' });
   const tooltipText = createTag('div', { class: 'tooltip--text' });
