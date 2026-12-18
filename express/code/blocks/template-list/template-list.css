@@ -392,22 +392,6 @@
   opacity: 0;
   transition: opacity .4s ease-in-out .2s;
   will-change: opacity;
-}
-
-
-.template-list.horizontal .template:hover:not(.placeholder) .button-container,
-.template-list.horizontal .template:hover:not(.placeholder) .template-link,
-.template-list.sixcols .template:hover:not(.placeholder) .button-container,
-.template-list.sixcols .template:hover:not(.placeholder) .template-link,
-.template-list.fullwidth .template:hover:not(.placeholder) .button-container,
-.template-list.fullwidth .template:hover:not(.placeholder) .template-link {
-  opacity: 1;
-}
-
-/* stylelint-disable-next-line no-duplicate-selectors */
-.template-list.horizontal .template:not(.placeholder) .template-link,
-.template-list.sixcols .template:not(.placeholder) .template-link,
-.template-list.fullwidth .template:not(.placeholder) .template-link {
   text-decoration: none;
   border-radius: 18px;
   padding: 5px 1.2em 6px 1.2em;
@@ -426,6 +410,16 @@
   display: inline-block;
   height: fit-content;
 }
+
+.template-list.horizontal .template:hover:not(.placeholder) .button-container,
+.template-list.horizontal .template:hover:not(.placeholder) .template-link,
+.template-list.sixcols .template:hover:not(.placeholder) .button-container,
+.template-list.sixcols .template:hover:not(.placeholder) .template-link,
+.template-list.fullwidth .template:hover:not(.placeholder) .button-container,
+.template-list.fullwidth .template:hover:not(.placeholder) .template-link {
+  opacity: 1;
+}
+
 
 .template-list.horizontal.mini .template:not(.placeholder) .template-link {
   padding: 2px 4px;
@@ -484,6 +478,7 @@
   position: absolute;
   padding: 0 20px;
   bottom: 10%;
+  min-height: 28px;
 }
 
 .template-list .template.placeholder .template-link {
@@ -532,10 +527,6 @@
 .template-list .template.placeholder.wide > div:first-of-type > svg {
   width: 24px;
   height: 24px;
-}
-
-.template-list .template.placeholder div:nth-of-type(2) { /* stylelint-disable-line no-duplicate-selectors */
-  min-height: 28px;
 }
 
 .template-list.flex-masonry .template {
@@ -1181,6 +1172,14 @@
   height: 22px;
   transition: opacity 0.2s;
   cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  color: inherit;
+  font: inherit;
 }
 
 .template-list-fullwidth-apipowered-container .api-templates-toolbar .views .view-toggle-button:hover {
@@ -1711,11 +1710,6 @@
   margin-bottom: 8px;
 }
 
-.template-list-horizontal-fullwidth-mini-container .template-list .template-title p:last-of-type { /* stylelint-disable-line no-duplicate-selectors */
-  margin-top: 16px;
-  font-weight: 900;
-}
-
 .template-list-horizontal-fullwidth-mini-container .template-title .icon {
   height: unset;
   width: 167px;
@@ -2147,12 +2141,6 @@
 
   .template-list .template-title > div > * {
     text-align: left;
-  }
-
-  /* stylelint-disable-next-line no-duplicate-selectors */
-  .template-list.sixcols > .masonry-col,
-  .template-list.fullwidth > .masonry-col {
-    max-width: 187px;
   }
 
   .template-list.fullwidth.md-view > .masonry-col {

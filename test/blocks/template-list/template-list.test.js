@@ -1,6 +1,12 @@
 import { expect } from '@esm-bundle/chai';
+import { sendKeys, setViewport } from '@web/test-runner-commands';
 import { setLibs } from '../../../express/code/scripts/utils.js';
-import decorate, { decorateTemplateList } from '../../../express/code/blocks/template-list/template-list.js';
+import decorate, {
+  decorateTemplateList,
+  buildViewsWrapper,
+  initViewToggle,
+  initTemplateListLibs,
+} from '../../../express/code/blocks/template-list/template-list.js';
 
 setLibs('/libs');
 
@@ -213,6 +219,117 @@ describe('Template List Block', () => {
         const redirectUrl = `${window.location.origin}${targetPath}`;
         expect(redirectUrl).to.include('/us/express/templates/social-media/design');
       }
+    });
+  });
+
+  describe('Grid view toggle accessibility', () => {
+    let wrapper;
+    let block;
+    let toolBar;
+    let buttons;
+
+    const setup = async (initialView) => {
+      if (initialView) {
+        const meta = document.createElement('meta');
+        meta.name = 'initial-template-view';
+        meta.content = initialView;
+        document.head.append(meta);
+      }
+      wrapper = document.createElement('div');
+      wrapper.className = 'template-list-wrapper';
+      block = document.createElement('div');
+      block.className = 'template-list apipowered';
+      block.append(document.createElement('div'), document.createElement('div'));
+      block.querySelectorAll('div').forEach((cell) => cell.classList.add('template'));
+      wrapper.append(block);
+      toolBar = document.createElement('div');
+      toolBar.className = 'api-templates-toolbar';
+      toolBar.append(await buildViewsWrapper());
+      document.body.append(wrapper, toolBar);
+      initViewToggle(block, toolBar, {});
+      buttons = [...toolBar.querySelectorAll('.view-toggle-button')];
+    };
+
+    const pressed = () => buttons.map((b) => b.getAttribute('aria-pressed'));
+    const expectPressedMatchesActive = () => {
+      buttons.forEach((b) => {
+        expect(b.getAttribute('aria-pressed')).to.equal(String(b.classList.contains('active')));
+      });
+    };
+
+    before(async () => {
+      setLibs('/test/mocks/libs', { hostname: 'prod.example.com', search: '' });
+      await initTemplateListLibs();
+    });
+
+    afterEach(() => {
+      wrapper?.remove();
+      toolBar?.remove();
+      document.head.querySelectorAll('meta[name="initial-template-view"]').forEach((m) => m.remove());
+      delete window.placeholders;
+    });
+
+    it('renders native type=button controls with localized labels and no anchors', async () => {
+      window.placeholders = {
+        'view-toggle-small-grid': 'Small label',
+        'view-toggle-medium-grid': 'Medium label',
+        'view-toggle-large-grid': 'Large label',
+      };
+      await setup();
+      expect(buttons.length).to.equal(3);
+      buttons.forEach((b) => {
+        expect(b.tagName).to.equal('BUTTON');
+        expect(b.getAttribute('type')).to.equal('button');
+      });
+      expect(toolBar.querySelector('a.view-toggle-button')).to.not.exist;
+      expect(buttons.map((b) => b.getAttribute('aria-label'))).to.deep.equal(['Small label', 'Medium label', 'Large label']);
+    });
+
+    it('presses only the authored initial view', async () => {
+      await setup('md');
+      expect(pressed()).to.deep.equal(['false', 'true', 'false']);
+      expect(buttons[1].classList.contains('active')).to.be.true;
+    });
+
+    it('presses the first control by default', async () => {
+      await setup();
+      expect(pressed()).to.deep.equal(['true', 'false', 'false']);
+    });
+
+    it('presses nothing when initial view is no', async () => {
+      await setup('no');
+      expect(pressed()).to.deep.equal(['false', 'false', 'false']);
+      expectPressedMatchesActive();
+    });
+
+    it('moves the pressed state on switch and clears it on deselect', async () => {
+      await setup('md');
+      buttons[2].click();
+      expect(pressed()).to.deep.equal(['false', 'false', 'true']);
+      expect(block.classList.contains('lg-view')).to.be.true;
+      buttons[2].click();
+      expect(pressed()).to.deep.equal(['false', 'false', 'false']);
+      expectPressedMatchesActive();
+    });
+
+    it('activates with Enter and Space', async () => {
+      await setup('no');
+      buttons[1].focus();
+      await sendKeys({ press: 'Enter' });
+      expect(pressed()).to.deep.equal(['false', 'true', 'false']);
+      buttons[2].focus();
+      await sendKeys({ press: 'Space' });
+      expect(pressed()).to.deep.equal(['false', 'false', 'true']);
+      expect(block.classList.contains('lg-view')).to.be.true;
+    });
+
+    it('keeps pressed state consistent at a mobile viewport', async () => {
+      await setViewport({ width: 375, height: 700 });
+      await setup('lg');
+      window.dispatchEvent(new Event('resize'));
+      expect(pressed()).to.deep.equal(['false', 'false', 'true']);
+      expectPressedMatchesActive();
+      await setViewport({ width: 1200, height: 800 });
     });
   });
 
