@@ -57,6 +57,15 @@ both control sets share the same action-menu history. Breakpoint changes only
 reset the desktop expanded view, preserving the palette, harmony, selected tab,
 uploaded image, and undo/redo history without rebuilding the block.
 
+### Color Template Search
+
+On pages with a `color-seo-hero`, matching `template-x` queries send the authored
+six-digit hex as `color` through the existing search gateway. The color-name query,
+limit, collection, and eligibility filters are preserved. Invalid hex values and
+unrelated queries use the existing keyword search. Color requests time out after
+15 seconds; responses without a next cursor end pagination. Color matching depends
+on backend support and configuration.
+
 ## Testing
 ```sh
 npm run test

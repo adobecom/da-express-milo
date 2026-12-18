@@ -7,6 +7,13 @@ export const popularCollectionId = 'urn:aaid:sc:VA6C2:a6767752-9c76-493e-a9e8-49
 export const TOPICS_AND_SEPARATOR = ' AND '; // allows joining topics groups
 export const TOPICS_OR_SEPARATOR = ',';
 
+export function getNextTemplateStart(response) {
+  const href = response?._links?.next?.href;
+  if (!href) return '';
+  const query = href.includes('?') ? new URL(href, window.location.href).search : href;
+  return new URLSearchParams(query).get('start') || '';
+}
+
 function handleCollections(params) {
   if (params.has('collection')) {
     if (params.get('collection') === 'default') {

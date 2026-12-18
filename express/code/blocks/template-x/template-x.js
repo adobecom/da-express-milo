@@ -19,12 +19,13 @@ import {
   updateImpressionCache,
   generateSearchId,
 } from '../../scripts/template-search-api-v3.js';
-import { fetchResults, isValidTemplate as isValidTemplateTaas } from '../../scripts/template-utils.js';
+import { fetchResults, getNextTemplateStart, isValidTemplate as isValidTemplateTaas } from '../../scripts/template-utils.js';
 import fetchAllTemplatesMetadata from '../../scripts/utils/all-templates-metadata.js';
 import renderTemplate from './template-rendering.js';
 import isDarkOverlayReadable from '../../scripts/color-tools.js';
 import BlockMediator from '../../scripts/block-mediator.min.js';
 import buildGallery from '../../scripts/widgets/gallery/gallery.js';
+import getColorTemplateSearchOptions from '../../scripts/color-shared/utils/colorTemplateSearch.js';
 
 let replaceKey; let replaceKeyArray;
 let getMetadata; let createTag;
@@ -91,14 +92,7 @@ async function fetchAndRenderTemplates(props, options = {}) {
     return { templates: null };
   }
 
-  if ('_links' in response) {
-    // eslint-disable-next-line no-underscore-dangle
-    const nextQuery = response._links.next.href;
-    const starts = new URLSearchParams(nextQuery).get('start').split(',');
-    props.start = starts.join(',');
-  } else {
-    props.start = '';
-  }
+  props.start = getNextTemplateStart(response);
 
   props.total = response.metadata.totalHits;
   // eslint-disable-next-line no-return-await
@@ -2211,6 +2205,7 @@ export default async function decorate(block) {
   });
   block.dataset.blockName = 'template-x';
   const props = constructProps(block);
+  props.color = getColorTemplateSearchOptions(props.q).color;
   if (getMetadata('template-experiment') && !props.experiment) {
     props.experiment = getMetadata('template-experiment');
   }

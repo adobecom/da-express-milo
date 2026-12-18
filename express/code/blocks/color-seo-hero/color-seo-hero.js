@@ -674,6 +674,8 @@ export default function decorate(block) {
 
   if (!contentRow || !colorName || !HEX_PATTERN.test(hex) || !colorWheelHref) return;
 
+  block.dataset.colorName = colorName;
+  block.dataset.colorHex = hex;
   colorRow.remove();
   contentRow.classList.add('color-seo-hero-content');
   contentRow.prepend(getIconElementDeprecated('adobe-express-logo', 24, '', 'color-seo-hero-logo'));
