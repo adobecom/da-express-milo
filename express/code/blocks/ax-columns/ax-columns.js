@@ -252,42 +252,6 @@ function addHeaderClass(block, size) {
   }
 }
 
-function setupCornerOverlayAnimation(cell) {
-  cell.addEventListener('mouseleave', () => {
-    cell.classList.add('animating-out');
-
-    setTimeout(() => {
-      cell.classList.remove('animating-out');
-      cell.classList.add('reset-position');
-    }, 250);
-  });
-}
-
-function createCornerOverlays(cell) {
-  const overlays = [
-    { src: '/express/code/blocks/ax-columns/img/resize-button.png', class: 'top-left' },
-    { src: '/express/code/blocks/ax-columns/img/users.png', class: 'top-right' },
-    { src: '/express/code/blocks/ax-columns/img/ai-image-edit.png', class: 'bottom-left', width: 47, height: 104 },
-    { src: '/express/code/blocks/ax-columns/img/gen-ai-panel.png', class: 'bottom-right' },
-    { src: '/express/code/blocks/ax-columns/img/cursor-small.svg', class: 'bottom-center', width: 26, height: 26 },
-  ];
-
-  overlays.forEach((overlay) => {
-    const img = createTag('img', {
-      class: `corner-overlay ${overlay.class}`,
-      src: overlay.src,
-      alt: '',
-      fetchpriority: 'low',
-      loading: 'lazy',
-      ...(overlay.width && { width: overlay.width }),
-      ...(overlay.height && { height: overlay.height }),
-    });
-    cell.appendChild(img);
-  });
-
-  setupCornerOverlayAnimation(cell);
-}
-
 function getOptimalImageSize() {
   if (window.innerWidth <= 600) return 400; // Mobile (covers ~350px column + 170% scaling)
   if (window.innerWidth <= 900) return 600; // Tablet (covers ~520px column)
@@ -568,30 +532,6 @@ export default async function decorate(block) {
               link.href = preloadImg.src;
               document.head.appendChild(link);
             }
-          }
-
-          // Delay decorative elements until main image loads to prioritize LCP
-          const mainImg = cell.querySelector('img');
-          if (mainImg) {
-            let overlaysCreated = false;
-            const createOverlaysDelayed = () => {
-              if (!overlaysCreated) {
-                overlaysCreated = true;
-                createCornerOverlays(cell);
-              }
-            };
-
-            if (mainImg.complete) {
-              // Image already loaded, delay slightly to avoid blocking
-              setTimeout(createOverlaysDelayed, 100);
-            } else {
-              // Wait for main image load, with fallback timeout
-              mainImg.addEventListener('load', createOverlaysDelayed, { once: true });
-              setTimeout(createOverlaysDelayed, 2000); // Fallback in case load event doesn't fire
-            }
-          } else {
-            // No main image, create overlays immediately but with lower priority
-            createCornerOverlays(cell);
           }
         }
       }
