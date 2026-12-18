@@ -1,9 +1,15 @@
 /* eslint-env mocha */
 
 import { expect } from '@esm-bundle/chai';
+import sinon from 'sinon';
+import { readFile } from '@web/test-runner-commands';
+import { setLibs } from '../../../express/code/scripts/utils.js';
 import ColorThemeExpressController from '../../../express/code/scripts/color-shared/controllers/ColorThemeExpressController.js';
 
+setLibs('/test/mocks/libs', { hostname: 'prod.example.com', search: '' });
+
 const {
+  default: decorate,
   normalizeSwatchHexes,
   harmonyRulesForSwatchCount,
   withHarmonyPreviewColors,
@@ -12,6 +18,172 @@ const {
   swatchHexListFromState,
   resolveInitialTabAndSrc,
 } = await import('../../../express/code/blocks/color-wheel/color-wheel.js');
+
+describe('color-wheel loading state', function loadingState() {
+  this.timeout(10000);
+  let main;
+  let section;
+  let block;
+  let headline;
+  let styles;
+  let showLoadingScreen;
+  let clearLoadingTimer;
+  const loadingTimer = 217292;
+
+  before(async () => {
+    styles = document.createElement('style');
+    styles.textContent = `main > .section[data-status="decorated"] { display: none; }
+      ${await readFile({ path: '../../../express/code/blocks/color-wheel/color-wheel.css' })}`;
+    document.head.append(styles);
+  });
+
+  after(() => styles.remove());
+
+  beforeEach(() => {
+    main = document.createElement('main');
+    section = document.createElement('div');
+    section.className = 'section';
+    section.dataset.status = 'decorated';
+    headline = document.createElement('div');
+    headline.className = 'color-headline tools';
+    const heading = document.createElement('h1');
+    heading.textContent = 'Authored wheel heading';
+    headline.append(heading);
+    block = document.createElement('div');
+    block.className = 'color-wheel';
+    block.append(document.createElement('div'));
+    section.append(headline, block);
+    main.append(section);
+    document.body.append(main);
+    showLoadingScreen = null;
+    sinon.stub(window, 'setTimeout').callThrough()
+      .withArgs(sinon.match.func, 120).callsFake((callback) => {
+        showLoadingScreen = callback;
+        return loadingTimer;
+      });
+    clearLoadingTimer = sinon.spy(window, 'clearTimeout');
+  });
+
+  afterEach(() => {
+    main.remove();
+    sinon.restore();
+  });
+
+  it('skips the skeleton when initialization finishes before the delay', async () => {
+    const decorating = decorate(block);
+    expect(getComputedStyle(section).display).to.equal('block');
+    expect(headline.parentElement).to.equal(section);
+    expect(block.getAttribute('aria-busy')).to.equal('true');
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+    expect(showLoadingScreen).to.be.a('function');
+
+    await decorating;
+
+    expect(clearLoadingTimer.calledWith(loadingTimer)).to.be.true;
+    expect(block.dataset.shellState).to.equal('ready');
+    expect(block.getAttribute('aria-busy')).to.equal('false');
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+    expect(block.querySelector('.ax-shell-slot--sidebar .color-headline')).to.equal(headline);
+    expect(block.querySelector(':scope > section').hidden).to.be.false;
+  });
+
+  it('shows a decorative skeleton after the delay and preserves the authored heading on success', async () => {
+    expect(getComputedStyle(section).display).to.equal('none');
+    const decorating = decorate(block);
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+    expect(headline.parentElement).to.equal(section);
+    showLoadingScreen();
+    const skeleton = block.querySelector('.color-wheel-loading');
+    expect(skeleton).to.exist;
+    expect(getComputedStyle(section).display).to.equal('block');
+    expect(block.getAttribute('aria-busy')).to.equal('true');
+    expect(skeleton.querySelector('.color-headline')).to.equal(headline);
+    expect(headline.closest('[aria-hidden="true"]')).to.be.null;
+    expect(skeleton.querySelector('.color-wheel-loading__palette').getAttribute('aria-hidden')).to.equal('true');
+    expect(skeleton.querySelector('button, input, [tabindex]')).to.be.null;
+
+    await decorating;
+
+    expect(clearLoadingTimer.calledWith(loadingTimer)).to.be.true;
+    expect(block.dataset.shellState).to.equal('ready');
+    expect(getComputedStyle(section).display).to.equal('block');
+    expect(block.getAttribute('aria-busy')).to.equal('false');
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+    expect(block.querySelector('.ax-shell-slot--sidebar .color-headline')).to.equal(headline);
+    expect(block.querySelector(':scope > section').hidden).to.be.false;
+  });
+
+  it('keeps a headline authored inside the block visible before the loading delay', async () => {
+    block.prepend(headline);
+    const decorating = decorate(block);
+    expect(headline.parentElement).to.equal(block);
+    expect(headline.isConnected).to.be.true;
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+
+    await decorating;
+
+    expect(block.dataset.shellState).to.equal('ready');
+    expect(block.querySelector('.ax-shell-slot--sidebar .color-headline')).to.equal(headline);
+  });
+
+  it('removes the skeleton and clears busy state when initialization fails', async () => {
+    const error = new Error('Initialization failed');
+    sinon.stub(block, 'appendChild').throws(error);
+    expect(getComputedStyle(section).display).to.equal('none');
+    const decorating = decorate(block);
+    showLoadingScreen();
+    expect(block.querySelector('.color-wheel-loading')).to.exist;
+    expect(getComputedStyle(section).display).to.equal('block');
+    await decorating;
+    expect(clearLoadingTimer.calledWith(loadingTimer)).to.be.true;
+    expect(block.dataset.shellState).to.equal('error');
+    expect(getComputedStyle(section).display).to.equal('block');
+    expect(block.getAttribute('aria-busy')).to.equal('false');
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+    expect(block.querySelector('.color-headline')).to.equal(headline);
+    expect(block.querySelector('.color-wheel-error')).to.exist;
+  });
+
+  it('keeps the unfinished tool attached when the loading timer fires during initialization', async () => {
+    const { appendChild } = block;
+    let toolSection;
+    sinon.stub(block, 'appendChild').callsFake((node) => {
+      toolSection = appendChild.call(block, node);
+      expect(toolSection.hidden).to.be.true;
+      expect(headline.parentElement).to.equal(section);
+      showLoadingScreen();
+      expect(toolSection.parentElement).to.equal(block);
+      expect(block.querySelector('.color-wheel-loading')).to.exist;
+      return toolSection;
+    });
+
+    await decorate(block);
+
+    expect(clearLoadingTimer.calledWith(loadingTimer)).to.be.true;
+    expect(block.dataset.shellState).to.equal('ready');
+    expect(toolSection.parentElement).to.equal(block);
+    expect(toolSection.hidden).to.be.false;
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+    expect(block.querySelector('.ax-shell-slot--sidebar .color-headline')).to.equal(headline);
+  });
+
+  it('cancels the loading timer when initialization fails before the delay', async () => {
+    sinon.stub(block, 'appendChild').throws(new Error('Initialization failed'));
+    const decorating = decorate(block);
+    expect(headline.parentElement).to.equal(section);
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+
+    await decorating;
+
+    expect(clearLoadingTimer.calledWith(loadingTimer)).to.be.true;
+    expect(block.dataset.shellState).to.equal('error');
+    expect(getComputedStyle(section).display).to.equal('block');
+    expect(block.getAttribute('aria-busy')).to.equal('false');
+    expect(block.querySelector('.color-wheel-loading')).to.be.null;
+    expect(block.querySelector('.color-headline')).to.equal(headline);
+    expect(block.querySelector('.color-wheel-error')).to.exist;
+  });
+});
 
 describe('color-wheel utilities', () => {
   describe('normalizeSwatchHexes', () => {
