@@ -6,7 +6,7 @@ export const DEFAULT_PLACEHOLDERS = Object.freeze({
   fieldLabel: 'Base color',
   lockedAria: 'Color locked',
   unlockedAria: 'Color unlocked',
-  hexError: 'Please enter a valid 6-character HEX code',
+  hexError: 'Please enter a valid 3- or 6-character HEX code',
   brightnessContrast: 'Brightness/Contrast',
   channelRed: 'Red',
   channelGreen: 'Green',

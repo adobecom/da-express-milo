@@ -11,6 +11,8 @@ import {
 } from '../../../../libs/color-components/utils/ColorConversions.js';
 import { loadMenu, loadButton, loadColorArea, loadColorSlider, loadTextfield } from '../../spectrum/load-spectrum.js';
 import { DEFAULT_PLACEHOLDERS as BASE_COLOR_DEFAULTS } from '../../i18n/loadBaseColorPlaceholders.js';
+import { normalizeHex } from '../../utils/utilities.js';
+import { pasteHex, HEX_INPUT_PATTERN } from '../../utils/hexInput.js';
 import '../color-channel-slider/index.js';
 
 const COLOR_MODES = ['HEX', 'RGB', 'HSB', 'Lab'];
@@ -293,6 +295,7 @@ class BaseColor extends LitElement {
   }
 
   _emitColorChange() {
+    if (this._colorUpdatedFromPicker) this._hexDraft = null;
     const rgb = this._rgb;
     this.dispatchEvent(new CustomEvent('color-change', {
       bubbles: true,
@@ -395,50 +398,49 @@ class BaseColor extends LitElement {
     const value = field.value;
     if (this.colorMode !== 'HEX') return;
 
-    this._colorUpdatedFromPicker = false;
-
-    const hex = value.replace(/#/g, '');
-    const normalized = `#${hex}`;
-    if (value !== normalized) {
-      field.value = normalized;
-    }
-
-    if (hex.match(/^[0-9A-Fa-f]{6}$/)) {
+    const hex = normalizeHex(value);
+    if (hex) {
       this._hexError = false;
-      this.color = `#${hex}`;
+      this.color = hex;
       this._syncFromColor();
-      this._emitColorChange();
     }
+    this._colorUpdatedFromPicker = false;
+    this._hexDraft = { value, hex: this._hex };
+    if (hex) this._emitColorChange();
+    this.requestUpdate();
   }
 
   _onHexPaste(e) {
-    const pasted = (e.clipboardData && e.clipboardData.getData('text')) || '';
-    const stripped = pasted.replace(/#/g, '');
-    if (stripped === pasted) return;
+    pasteHex(e);
+  }
+
+  _onHexKeydown(e) {
+    if (e.key !== 'Enter') return;
     e.preventDefault();
-    const input = e.composedPath().find((el) => el instanceof HTMLInputElement) || document.activeElement;
-    if (!input || !(input instanceof HTMLInputElement)) return;
-    const start = input.selectionStart ?? input.value.length;
-    const end = input.selectionEnd ?? input.value.length;
-    const value = input.value.slice(0, start) + stripped + input.value.slice(end);
-    input.value = value;
-    input.setSelectionRange(start + stripped.length, start + stripped.length);
-    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    this._onHexCommit(e);
   }
 
   _onHexCommit(e) {
     const field = e.target;
-    const hex = field.value.replace(/#/g, '').trim();
-    if (!hex.match(/^[0-9A-Fa-f]{6}$/)) {
+    if (!this._hexDraft && field.value === this._hex) return;
+    const hex = normalizeHex(field.value);
+    if (!hex) {
       if (this._colorUpdatedFromPicker) {
         field.value = this._hex;
+        this._hexDraft = null;
         this._hexError = false;
         this._colorUpdatedFromPicker = false;
       } else {
         this._hexError = true;
       }
     } else {
+      if (this._hex !== hex) this._onColorValueInput(e);
+      this.color = hex;
+      this._hexDraft = null;
+      this._hexError = false;
+      field.value = hex;
       this._emitColorChangeEnd();
+      this.requestUpdate();
     }
   }
 
@@ -786,14 +788,17 @@ class BaseColor extends LitElement {
                 class="bc-hex-field"
                 quiet
                 size="l"
-                maxlength="7"
-                .value=${this._colorValue}
+                .value=${this._hexDraft?.hex === this._hex ? this._hexDraft.value : this._colorValue}
+                pattern=${HEX_INPUT_PATTERN}
+                required
                 ?invalid=${this._hexError}
                 label="${s.fieldLabel}"
                 @input=${this._onColorValueInput}
                 @paste=${this._onHexPaste}
                 @change=${this._onHexCommit}
-              ></sp-textfield>
+                @focusout=${this._onHexCommit}
+                @keydown=${this._onHexKeydown}
+              >${this._hexError ? html`<span slot="negative-help-text" role="alert" class="bc-sr-only">${s.hexError}</span>` : nothing}</sp-textfield>
               <span
                 class="bc-lock-icon"
                 aria-label="${this._isLocked ? s.lockedAria : s.unlockedAria}"
@@ -806,7 +811,7 @@ class BaseColor extends LitElement {
                 />
               </span>
             </div>
-            ${this._hexError ? html`<span class="bc-hex-error-text">${s.hexError}</span>` : nothing}
+            ${this._hexError ? html`<span class="bc-hex-error-text" aria-hidden="true">${s.hexError}</span>` : nothing}
           </div>
         ` : nothing}
       </div>
