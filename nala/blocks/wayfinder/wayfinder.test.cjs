@@ -55,14 +55,10 @@ test.describe('Express Wayfinder Block test suite', () => {
       await expect(wayfinder.defaultButton).toHaveCount(data.buttonCount);
 
       // normal button, background color = black
-      const defaultButton1BgColor = await wayfinder.defaultButton.nth(0).evaluate((element) => window.getComputedStyle(element).backgroundColor);
-      console.log('Default Button 1 Background Color:', defaultButton1BgColor);
-      expect(defaultButton1BgColor).toBe('rgb(0, 0, 0)'); // Hex #0078d4
+      await expect(wayfinder.defaultButton.nth(0)).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 
       // bold button, background color = blue
-      const defaultButton2BgColor = await wayfinder.defaultButton.nth(1).evaluate((element) => window.getComputedStyle(element).backgroundColor);
-      console.log('Default Button 2 Background Color:', defaultButton2BgColor);
-      expect(defaultButton2BgColor).toBe('rgb(92, 92, 224)'); // Hex #0078d4
+      await expect(wayfinder.defaultButton.nth(1)).toHaveCSS('background-color', 'rgb(92, 92, 224)');
     });
 
     await test.step('Verify analytics attributes', async () => {
