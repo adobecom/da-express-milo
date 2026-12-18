@@ -45,7 +45,8 @@
   --ax-drawer-chevron-icon-size: 10px;
   --ax-drawer-chevron-transition: transform 0.15s;
   --ax-drawer-title-min-height: 24px;
-  --ax-drawer-save-border-radius: 24px;
+  /* Mobile uses size xl (48px+); a fixed 24px radius leaves visible corners. */
+  --ax-drawer-save-border-radius: var(--Corner-radius-corner-radius-500);
   --ax-drawer-popover-z: 10;
   --ax-drawer-popover-max-height: 50vh;
   --ax-drawer-divider-height: 1px;
@@ -128,11 +129,11 @@
   color: currentColor;
 }
 
-/* Figma Title 2XS */
+/* 16px at every breakpoint (Title 2XS is 14px below 1200px). */
 .ax-drawer-title {
-  font-size: var(--Global-Typography-Size-Title-Title-2XS);
+  font-size: var(--typography-title-xs);
   font-weight: var(--ax-heading-weight);
-  line-height: var(--Global-Typography-Line-height-Title-Title-2XS);
+  line-height: var(--typography-line-height-Title-xs);
   color: var(--color-default-font);
   min-block-size: var(--ax-drawer-title-min-height);
   margin: 0;
@@ -550,9 +551,17 @@
 
 /* ── Save button ─────────────────────────────────────────────── */
 
+.ax-drawer-save-btn,
+.ax-drawer-savechanges-btn {
+  /* Express button.css sets --spectrum-button-border-radius: 16px on sp-button;
+     override that token (and host border-radius) so the pill actually paints. */
+  --mod-button-border-radius: var(--ax-drawer-save-border-radius);
+  --spectrum-button-border-radius: var(--ax-drawer-save-border-radius);
+  border-radius: var(--ax-drawer-save-border-radius);
+}
+
 .ax-drawer-save-btn {
   inline-size: 100%;
-  --mod-button-border-radius: var(--ax-drawer-save-border-radius);
 }
 
 .ax-drawer-btn-row {
@@ -627,7 +636,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--spacing-300);
-    padding: 0 !important;
+    padding: 0;
   }
 
   .ax-drawer-panel > sp-theme {
