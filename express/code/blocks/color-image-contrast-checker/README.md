@@ -34,6 +34,10 @@ without opening another toolbar tooltip. Teardown releases tooltip handlers
 before closing the dialog so native focus restoration cannot reopen them.
 Color Extract's shared overlay timing is unchanged.
 
+Action buttons explicitly use the shared neutral icon color so replace-image,
+expand, and minimize icons do not inherit native iOS button blue. Save and
+selected zoom controls retain their contrasting white icons.
+
 ## Authoring
 
 ### Page content: the two DA block tables
