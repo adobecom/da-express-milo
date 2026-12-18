@@ -295,6 +295,10 @@ html.icc-scroll-lock body {
   cursor: default;
 }
 
+.color-image-contrast-checker .color-action-button {
+  color: var(--Alias-content-neutral-default);
+}
+
 .color-image-contrast-checker .color-action-button .icon {
   inline-size: 20px;
   block-size: 20px;

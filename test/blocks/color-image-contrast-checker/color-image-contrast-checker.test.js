@@ -1024,6 +1024,46 @@ describe('Color Image Contrast Checker placeholders and composition', function c
     expect(document.querySelector('dialog[open]')).not.to.exist;
   });
 
+  it('keeps action icons neutral in results and expanded views without overriding save or zoom colors', async () => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      await setup();
+      await upload();
+      const replace = block.querySelector('[data-action="replace"]');
+      const expand = block.querySelector('[data-action="expand"]');
+      const inputClick = sinon.stub(block.querySelector('input[type="file"]'), 'click');
+      const expectColors = () => {
+        [replace, expand].forEach((control) => {
+          expect(getComputedStyle(control).color).to.equal('rgb(41, 41, 41)');
+          expect(getComputedStyle(control.querySelector('svg')).color).to.equal('rgb(41, 41, 41)');
+        });
+        expect(getComputedStyle(block.querySelector('[data-action="save"]')).color)
+          .to.equal('rgb(255, 255, 255)');
+        expect(getComputedStyle(block.querySelector('[aria-pressed="true"]')).color)
+          .to.equal('rgb(255, 255, 255)');
+        expect(getComputedStyle(block.querySelector('[aria-pressed="false"]')).color)
+          .to.equal('rgb(41, 41, 41)');
+      };
+      for (const width of [375, 768, 1440]) {
+        await setViewport({ width, height: 1000 });
+        expectColors();
+        expand.click();
+        expect(block.querySelector('dialog').open).to.equal(true);
+        expect(expand.querySelector('use').getAttribute('href')).to.include('#minimize');
+        expectColors();
+        replace.click();
+        expect(inputClick.callCount).to.equal(1);
+        inputClick.resetHistory();
+        expand.click();
+        expect(block.querySelector('dialog').open).to.equal(false);
+        expect(expand.querySelector('use').getAttribute('href')).to.include('#expand');
+        expectColors();
+      }
+    } finally {
+      await setViewport(viewport);
+    }
+  });
+
   it('matches the continuous surface and floating view controls across responsive boundaries', async () => {
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     try {
