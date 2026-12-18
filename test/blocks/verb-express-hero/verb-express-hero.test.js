@@ -184,13 +184,13 @@ describe('verb-express-hero', () => {
     expect(block.querySelector('.error.hide')).to.exist;
   });
 
-  it('configures the stylize verb for a single PDF with GenAI legal copy', async () => {
+  it('configures the stylize-transform verb for a single PDF with GenAI legal copy', async () => {
     Object.assign(window.mph, {
-      'verb-dropzone-stylize-upload-cta': 'Upload your PDF',
-      'verb-widget-stylize-file-limit': 'PDF up to 100 MB.',
+      'verb-dropzone-stylize-transform-upload-cta': 'Upload your PDF',
+      'verb-widget-stylize-transform-file-limit': 'PDF up to 100 MB.',
       'verb-dropzone-legal-2': 'Standard legal copy.',
     });
-    const block = await prepBlock('./mocks/default.html', 'stylize');
+    const block = await prepBlock('./mocks/default.html', 'stylize-transform');
     expect(block.querySelector('.verb-dropzone-heading').textContent).to.equal('Upload your PDF');
     expect(block.querySelector('.verb-dropzone-sub').textContent).to.equal('PDF up to 100 MB.');
     const fileInput = block.querySelector('input[type="file"]');
