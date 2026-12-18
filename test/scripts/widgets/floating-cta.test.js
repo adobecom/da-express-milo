@@ -1,3 +1,4 @@
+import { readFile, setViewport } from '@web/test-runner-commands';
 import { expect } from '@esm-bundle/chai';
 import sinon from 'sinon';
 import {
@@ -6,6 +7,8 @@ import {
   initShortViewportInline,
   syncFloatingCtaAccessibility,
 } from '../../../express/code/scripts/widgets/floating-cta.js';
+
+const floatingCtaCss = await readFile({ path: '../../../express/code/scripts/widgets/floating-cta.css' });
 
 describe('Floating CTA mini editor delay', () => {
   let originalIntersectionObserver;
@@ -302,5 +305,59 @@ describe('Floating CTA short viewport suppression', () => {
     matches = true;
     initShortViewportInline(wrapper, [inlineCta]);
     expect(wrapper.classList.contains('floating-button--short-viewport-inline')).to.be.false;
+  });
+});
+
+describe('Floating CTA scroll padding', () => {
+  let stylesheet;
+  let wrapper;
+
+  before(() => {
+    stylesheet = document.createElement('style');
+    stylesheet.textContent = floatingCtaCss;
+    document.head.append(stylesheet);
+  });
+
+  after(() => {
+    stylesheet.remove();
+  });
+
+  beforeEach(() => {
+    wrapper = document.createElement('div');
+    wrapper.className = 'floating-button-wrapper floating-button--below-the-fold';
+    wrapper.dataset.audience = 'desktop';
+    document.body.dataset.device = 'desktop';
+    document.body.append(wrapper);
+  });
+
+  afterEach(async () => {
+    wrapper.remove();
+    document.body.classList.remove('branch-banner-is-active');
+    delete document.body.dataset.device;
+    await setViewport({ width: 1280, height: 900 });
+  });
+
+  it('reserves 150px while the floating button is visible', async () => {
+    await setViewport({ width: 1280, height: 900 });
+    expect(getComputedStyle(document.documentElement).scrollPaddingBottom).to.equal('150px');
+  });
+
+  it('clears reserved space when the floating button is hidden', async () => {
+    await setViewport({ width: 1280, height: 900 });
+    wrapper.classList.add('floating-button--hidden');
+    // Initial value is `auto` when the :has() rule no longer matches.
+    expect(getComputedStyle(document.documentElement).scrollPaddingBottom).to.equal('auto');
+  });
+
+  it('reserves 226px with the Branch banner below 900px', async () => {
+    await setViewport({ width: 390, height: 800 });
+    document.body.classList.add('branch-banner-is-active');
+    expect(getComputedStyle(document.documentElement).scrollPaddingBottom).to.equal('226px');
+  });
+
+  it('keeps 150px with the Branch banner at desktop widths', async () => {
+    await setViewport({ width: 1280, height: 900 });
+    document.body.classList.add('branch-banner-is-active');
+    expect(getComputedStyle(document.documentElement).scrollPaddingBottom).to.equal('150px');
   });
 });
