@@ -1,7 +1,7 @@
 import buildGallery from '../../scripts/widgets/gallery/gallery.js';
 
 const EXPLORE_BASE_URL = 'https://color.adobe.com/explore';
-const SKELETON_COUNT = 10;
+const SKELETON_COUNT = 8;
 const DEFAULT_API_LIMIT = 12;
 const HEX_COLOR_PATTERN = /^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const GRADIENT_PATTERN = /^linear-gradient\(.+\)$/i;
@@ -437,8 +437,6 @@ export default async function decorateColorCarousel(block, { createTag, getConfi
   inner.append(trackWrapper);
   block.append(inner);
 
-  const placeholders = await loadPlaceholders(replaceKey, config);
-
   const handleToggleExpand = (targetCard) => {
     const wasExpanded = targetCard.classList.contains('is-expanded');
     block.querySelectorAll('.color-card.is-expanded').forEach((el) => {
@@ -449,26 +447,50 @@ export default async function decorateColorCarousel(block, { createTag, getConfi
     }
   };
 
-  let items = payload.cards;
+  const items = payload.cards;
 
   if (!items.length) {
+    const defaultPlaceholders = {
+      prev: PLACEHOLDER_DEFAULTS.prev.fallback,
+      next: PLACEHOLDER_DEFAULTS.next.fallback,
+      loading: PLACEHOLDER_DEFAULTS.loading.fallback,
+    };
     block.setAttribute('aria-busy', 'true');
-    trackWrapper.setAttribute('aria-label', placeholders.loading);
-    const skeletonCards = createSkeletonCards(SKELETON_COUNT, createTag);
-    await mountGallery(skeletonCards, trackWrapper, createTag, placeholders);
+    trackWrapper.setAttribute('aria-label', defaultPlaceholders.loading);
 
-    items = await fetchCuratedThemes({
-      isGradient: isGradientBlock,
-      source: payload.config.source,
-      limit: payload.config.limit,
+    const skeletonCards = createSkeletonCards(SKELETON_COUNT, createTag);
+    await mountGallery(skeletonCards, trackWrapper, createTag, defaultPlaceholders);
+
+    // Fetch curated themes without blocking block decoration so Milo reveals
+    // the skeleton loading state immediately while the API call is in flight.
+    Promise.all([
+      loadPlaceholders(replaceKey, config),
+      fetchCuratedThemes({
+        isGradient: isGradientBlock,
+        source: payload.config.source,
+        limit: payload.config.limit,
+      }),
+    ]).then(async ([placeholders, fetchedItems]) => {
+      block.removeAttribute('aria-busy');
+      trackWrapper.removeAttribute('aria-label');
+      trackWrapper.replaceChildren();
+
+      if (!fetchedItems.length) return;
+
+      const cardElements = fetchedItems.map((item) => createColorCard(item, {
+        createTag,
+        placeholders,
+        isGradientBlock,
+        onToggleExpand: handleToggleExpand,
+      }));
+
+      await mountGallery(cardElements, trackWrapper, createTag, placeholders);
     });
 
-    block.removeAttribute('aria-busy');
-    trackWrapper.removeAttribute('aria-label');
-    trackWrapper.replaceChildren();
+    return;
   }
 
-  if (!items.length) return;
+  const placeholders = await loadPlaceholders(replaceKey, config);
 
   const cardElements = items.map((item) => createColorCard(item, {
     createTag,

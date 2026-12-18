@@ -253,7 +253,7 @@ describe('CTA Carousel - Color Variant', () => {
     expect(firstCard.classList.contains('is-expanded')).to.be.true;
   });
 
-  it('shows skeleton cards while loading curated API themes and replaces them with fetched cards', async () => {
+  it('shows 8 skeleton cards immediately while loading curated API themes and replaces them with fetched cards', async () => {
     let resolveFetch;
     const fetchPromise = new Promise((resolve) => {
       resolveFetch = resolve;
@@ -264,11 +264,10 @@ describe('CTA Carousel - Color Variant', () => {
     });
 
     const block = document.getElementById('color-api-variant');
-    const decoratePromise = decorate(block);
+    await decorate(block);
 
-    await new Promise((resolve) => { setTimeout(resolve, 20); });
     expect(block.getAttribute('aria-busy')).to.equal('true');
-    expect(block.querySelectorAll('.color-card--skeleton').length).to.equal(10);
+    expect(block.querySelectorAll('.color-card--skeleton').length).to.equal(8);
 
     resolveFetch({
       files: [
@@ -285,7 +284,7 @@ describe('CTA Carousel - Color Variant', () => {
       ],
     });
 
-    await decoratePromise;
+    await new Promise((resolve) => { setTimeout(resolve, 40); });
 
     expect(block.hasAttribute('aria-busy')).to.be.false;
     expect(block.querySelectorAll('.color-card--skeleton').length).to.equal(0);
