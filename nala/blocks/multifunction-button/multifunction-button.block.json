@@ -1,0 +1,21 @@
+{
+  "block": "multifunction-button",
+  "variants": [{
+    "tcid": "0",
+    "name": "@multifunction-button-default",
+    "selector": "main .floating-button-wrapper.multifunction",
+    "path": "/drafts/nala/blocks/multifunction-button",
+    "tags": ["@multifunction-button", "@express"],
+    "data": {
+      "heading": "Multifunction button test page",
+      "mainCta": { "text": "Choose a tool", "href": "#desktop-destination" },
+      "semantic": {
+        "interactives": [
+          { "text": "First tool", "href": "#first-tool" },
+          { "text": "Second tool", "href": "#second-tool" },
+          { "text": "Third tool", "href": "#third-tool" }
+        ]
+      }
+    }
+  }]
+}

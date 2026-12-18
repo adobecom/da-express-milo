@@ -1,0 +1,48 @@
+{
+  "block": "mobile-fork-button-os-split",
+  "variants": [{
+    "tcid": "0",
+    "name": "@mobile-fork-button-os-split-default",
+    "selector": "main .floating-button-wrapper",
+    "path": "/drafts/nala/blocks/mobile-fork-button-os-split",
+    "tags": ["@mobile-fork-button-os-split", "@express"]
+  }],
+  "content": {
+    "pageHeading": "Mobile fork button OS split test page",
+    "android": {
+      "header": "Android choices",
+      "semantic": {
+        "texts": [
+          { "selector": ".mobile-gating-text", "nth": 0, "text": "Upload destination" },
+          { "selector": ".mobile-gating-text", "nth": 1, "text": "Web destination" }
+        ],
+        "media": [{ "selector": ".mobile-gating-icon-empty" }, { "selector": "img.icon-cc-express" }],
+        "interactives": [
+          { "text": "Upload", "href": "#mobile-fqa-upload", "delegatesUpload": true },
+          { "text": "Android web", "href": "#web-destination" }
+        ]
+      }
+    },
+    "ios": {
+      "header": "Default choices",
+      "semantic": {
+        "texts": [
+          { "selector": ".mobile-gating-text", "nth": 0, "text": "App destination" },
+          { "selector": ".mobile-gating-text", "nth": 1, "text": "Web destination" }
+        ],
+        "media": [{ "selector": ".mobile-gating-icon-empty" }, { "selector": "img.icon-cc-express" }],
+        "interactives": [
+          { "text": "Get iOS app", "href": "#app-destination" },
+          { "text": "iOS web", "href": "#web-destination" }
+        ]
+      }
+    },
+    "desktop": {
+      "semantic": {
+        "texts": [],
+        "media": [],
+        "interactives": [{ "text": "Continue", "href": "#desktop-destination" }]
+      }
+    }
+  }
+}

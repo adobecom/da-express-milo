@@ -1,0 +1,42 @@
+{
+  "block": "mobile-fork-button-unity",
+  "variants": [{
+    "tcid": "0",
+    "name": "@mobile-fork-button-unity-eligibility-on",
+    "selector": "main .floating-button-wrapper",
+    "path": "/drafts/nala/blocks/mobile-fork-button-unity",
+    "tags": ["@mobile-fork-button-unity", "@express"]
+  }],
+  "content": {
+    "pageHeading": "Mobile fork button Unity test page",
+    "android": {
+      "header": "Android choices",
+      "semantic": {
+        "texts": [],
+        "media": [],
+        "interactives": [
+          { "text": "Upload", "href": "#unity-upload", "delegatesUpload": true },
+          { "text": "Android web", "href": "#web-destination" }
+        ]
+      }
+    },
+    "ios": {
+      "header": "Default choices",
+      "semantic": {
+        "texts": [],
+        "media": [],
+        "interactives": [
+          { "text": "Get iOS app", "href": "#app-destination" },
+          { "text": "iOS web", "href": "#web-destination" }
+        ]
+      }
+    },
+    "desktop": {
+      "semantic": {
+        "texts": [],
+        "media": [],
+        "interactives": [{ "text": "Continue", "href": "#desktop-destination" }]
+      }
+    }
+  }
+}
