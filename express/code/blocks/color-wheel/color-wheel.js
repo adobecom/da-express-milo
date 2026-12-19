@@ -614,7 +614,10 @@ function paletteFromThemeState(state, extra = {}) {
   };
 }
 
-function buildPrimaryColorContent(controller, strings = {}) {
+function buildPrimaryColorContent(controller, strings = {}, {
+  createAdapter = createBaseColorAdapter,
+  getSwatchRailController = () => swatchRailController,
+} = {}) {
   primaryColorAdapter?.destroy?.();
   primaryColorAdapter = null;
 
@@ -638,7 +641,7 @@ function buildPrimaryColorContent(controller, strings = {}) {
     pendingBaseColorRaf = requestAnimationFrame(flushPendingBaseColor);
   };
 
-  const adapter = createBaseColorAdapter(
+  const adapter = createAdapter(
     baseColor,
     'HEX',
     {
@@ -657,7 +660,8 @@ function buildPrimaryColorContent(controller, strings = {}) {
       },
       onLockChange: (detail) => {
         const locked = detail?.locked;
-        const current = swatchRailController?.getState?.()?.lockedByIndex || new Set();
+        const railController = getSwatchRailController();
+        const current = railController?.getState?.()?.lockedByIndex || new Set();
         const next = new Set(current);
         const currentBaseIndex = controller.getState().baseColorIndex ?? 0;
         if (locked) {
@@ -665,7 +669,7 @@ function buildPrimaryColorContent(controller, strings = {}) {
         } else {
           next.delete(currentBaseIndex);
         }
-        swatchRailController?.setState?.({ lockedByIndex: next });
+        railController?.setState?.({ lockedByIndex: next });
       },
     },
   );
@@ -1421,4 +1425,6 @@ export {
   paletteFromThemeState,
   swatchHexListFromState,
   resolveInitialTabAndSrc,
+  createSwatchRailControllerBridge,
+  buildPrimaryColorContent,
 };
