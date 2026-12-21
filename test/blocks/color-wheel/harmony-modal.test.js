@@ -1,7 +1,11 @@
 /* eslint-env mocha */
 import { expect } from '@esm-bundle/chai';
-import { setViewport } from '@web/test-runner-commands';
+import { executeServerCommand, sendKeys, sendMouse, setViewport } from '@web/test-runner-commands';
 import createHarmonyModalContent from '../../../express/code/blocks/color-wheel/createHarmonyModal.js';
+import { setLibs } from '../../../express/code/scripts/utils.js';
+import { createModalManager } from '../../../express/code/scripts/color-shared/modal/createModalManager.js';
+
+setLibs('/test/mocks/libs', { hostname: 'prod.example.com', search: '' });
 
 const RULES = [
   {
@@ -162,5 +166,142 @@ describe('color harmony modal content', () => {
 
     await setViewport({ width: 1440, height: 900 });
     expect(getComputedStyle(grid).gridTemplateColumns.split(' ')).to.have.length(2);
+  });
+
+  describe('rendered modal keyboard focus', () => {
+    let manager;
+    let trigger;
+    let background;
+    let modalStyle;
+    let openPromise;
+
+    const waitForAnimation = () => new Promise((resolve) => {
+      setTimeout(resolve, 350);
+    });
+    const selectedCard = () => view.element.querySelector('[aria-checked="true"]');
+    const closeButton = () => document.querySelector('.ax-color-modal-close');
+    const confirmButton = () => view.element.querySelector('.color-harmony-modal-confirm');
+    const expectFocus = (element) => expect(document.activeElement === element).to.equal(true);
+
+    async function tabBack() {
+      await sendKeys({ down: 'Shift' });
+      try {
+        await sendKeys({ press: 'Tab' });
+      } finally {
+        await sendKeys({ up: 'Shift' });
+      }
+    }
+
+    async function openModal() {
+      trigger.focus();
+      await sendKeys({ press: 'Enter' });
+      await openPromise;
+      await waitForAnimation();
+      expectFocus(selectedCard());
+    }
+
+    before(async () => {
+      modalStyle = document.createElement('link');
+      modalStyle.rel = 'stylesheet';
+      modalStyle.href = '/express/code/scripts/color-shared/modal/modal-styles.css';
+      await new Promise((resolve, reject) => {
+        modalStyle.onload = resolve;
+        modalStyle.onerror = reject;
+        document.head.append(modalStyle);
+      });
+    });
+
+    beforeEach(async () => {
+      await executeServerCommand('bring-to-front');
+      await setViewport({ width: 1440, height: 900 });
+      view.element.remove();
+      manager = createModalManager();
+      trigger = document.createElement('button');
+      trigger.textContent = 'Learn More';
+      background = document.createElement('a');
+      background.href = '#background';
+      background.textContent = 'AdChoices';
+      document.body.append(trigger, background);
+      trigger.addEventListener('click', () => {
+        openPromise = manager.open({
+          title: 'Learn about color harmonies',
+          content: view.element,
+          initialFocusSelector: selectedCard,
+        });
+      });
+      confirmButton().addEventListener('click', () => manager.close());
+      await openModal();
+    });
+
+    afterEach(() => {
+      manager.destroy();
+      trigger.remove();
+      background.remove();
+    });
+
+    after(() => modalStyle.remove());
+
+    it('traps backward and forward Tab after clicking a non-first card, then Escape restores the trigger', async () => {
+      // Start on Custom so this exercises the ticket's non-first-card selection.
+      await sendKeys({ press: 'Home' });
+      const analogous = view.element.querySelector('[data-harmony-value="ANALOGOUS"]');
+      const rect = analogous.getBoundingClientRect();
+      await sendMouse({
+        type: 'click',
+        position: [Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2)],
+      });
+      expectFocus(analogous);
+      expect(view.getSelectedValue()).to.equal('ANALOGOUS');
+      expect(confirmed).to.deep.equal([]);
+
+      await tabBack();
+      expectFocus(closeButton());
+      await sendKeys({ press: 'Tab' });
+      expectFocus(analogous);
+      await sendKeys({ press: 'Tab' });
+      expectFocus(confirmButton());
+      await sendKeys({ press: 'Tab' });
+      expectFocus(closeButton());
+      await sendKeys({ press: 'Escape' });
+      await waitForAnimation();
+      expect(manager.isOpen()).to.equal(false);
+      expectFocus(trigger);
+      expect(confirmed).to.deep.equal([]);
+    });
+
+    it('recomputes tab boundaries after keyboard selection and palette rerender, applies only on confirmation and reopens cleanly', async () => {
+      const oldPalette = view.element.querySelector('.ax-swatch-strip');
+      await sendKeys({ press: 'End' });
+      expect(view.getSelectedValue()).to.equal('TRIAD');
+      expectFocus(selectedCard());
+      expect(view.element.querySelector('.ax-swatch-strip')).to.not.equal(oldPalette);
+      await tabBack();
+      expectFocus(closeButton());
+      await tabBack();
+      expectFocus(confirmButton());
+      await tabBack();
+      expectFocus(selectedCard());
+
+      await sendKeys({ press: 'ArrowRight' });
+      expect(view.getSelectedValue()).to.equal('CUSTOM');
+      await sendKeys({ press: 'ArrowLeft' });
+      expect(view.getSelectedValue()).to.equal('TRIAD');
+      expect(confirmed).to.deep.equal([]);
+      await sendKeys({ press: 'Tab' });
+      expectFocus(confirmButton());
+      await sendKeys({ press: 'Enter' });
+      await waitForAnimation();
+      expect(confirmed).to.deep.equal(['TRIAD']);
+      expect(manager.isOpen()).to.equal(false);
+      expectFocus(trigger);
+
+      await openModal();
+      await tabBack();
+      expectFocus(closeButton());
+      await sendKeys({ press: 'Enter' });
+      await waitForAnimation();
+      expect(manager.isOpen()).to.equal(false);
+      expectFocus(trigger);
+    });
   });
 });
