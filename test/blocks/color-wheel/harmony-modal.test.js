@@ -1,6 +1,7 @@
 /* eslint-env mocha */
 import { expect } from '@esm-bundle/chai';
 import { setViewport } from '@web/test-runner-commands';
+import 'axe-core';
 import createHarmonyModalContent from '../../../express/code/blocks/color-wheel/createHarmonyModal.js';
 
 const RULES = [
@@ -111,6 +112,30 @@ describe('color harmony modal content', () => {
     expect(confirm.getAttribute('daa-ll')).to.equal('apply-harmony:triad');
     confirm.click();
     expect(confirmed).to.deep.equal(['TRIAD']);
+  });
+
+  it('exposes named, noninteractive footer swatches without prohibited ARIA before and after selection', async () => {
+    const assertPalette = async (colors) => {
+      const { violations } = await window.axe.run(view.element, {
+        runOnly: ['aria-prohibited-attr', 'aria-allowed-attr', 'image-alt'],
+      });
+      expect(violations).to.deep.equal([]);
+      const strip = view.element.querySelector('.color-harmony-modal-palette-strip .ax-swatch-strip');
+      expect(strip.getAttribute('role')).to.equal('group');
+      expect(strip.getAttribute('aria-label')).to.equal('5 colors in palette');
+      const swatches = [...strip.querySelectorAll('.ax-swatch')];
+      expect(swatches).to.have.length(5);
+      swatches.forEach((swatch, index) => {
+        expect(swatch.getAttribute('role')).to.equal('img');
+        expect(swatch.getAttribute('aria-label')).to.equal(`Color ${index + 1}: ${colors[index]}`);
+        expect(swatch.tabIndex).to.equal(-1);
+        expect(swatch.hasAttribute('tabindex')).to.equal(false);
+      });
+    };
+
+    await assertPalette(RULES[1].previewColors);
+    view.element.querySelector('[data-harmony-value="TRIAD"]').click();
+    await assertPalette(RULES[2].previewColors);
   });
 
   it('uses an English, dash-separated harmony name in the apply analytics link name', () => {
