@@ -218,7 +218,7 @@ class ColorEdit extends LitElement {
       const container = this.shadowRoot.querySelector('.ce-sheet') || this.shadowRoot.querySelector('.color-edit-panel');
       if (!container) return;
       this._focusTrap = trapFocus(container);
-      container.focus();
+      container.focus({ preventScroll: true });
     });
   }
 

@@ -34,7 +34,7 @@ export const style = css`
         position: fixed;
         inset: 0;
         z-index: 100;
-        overflow-x: hidden;
+        overflow: hidden;
         overscroll-behavior-x: none;
         opacity: 0;
         pointer-events: none;

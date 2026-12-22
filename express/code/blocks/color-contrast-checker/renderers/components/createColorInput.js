@@ -310,8 +310,10 @@ export function createColorInput(config) {
     completeOpenRequest(requestId);
 
     requestAnimationFrame(() => {
-      if (!isActiveEditorRequest(requestId, colorEdit)) return;
-      colorEdit.show?.();
+      requestAnimationFrame(() => {
+        if (!isActiveEditorRequest(requestId, colorEdit)) return;
+        colorEdit.show?.();
+      });
     });
   }
 
