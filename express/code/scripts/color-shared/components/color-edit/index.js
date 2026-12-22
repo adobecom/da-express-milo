@@ -218,7 +218,7 @@ class ColorEdit extends LitElement {
       const container = this.shadowRoot.querySelector('.ce-sheet') || this.shadowRoot.querySelector('.color-edit-panel');
       if (!container) return;
       this._focusTrap = trapFocus(container);
-      container.focus();
+      container.focus({ preventScroll: true });
     });
   }
 
@@ -535,15 +535,17 @@ class ColorEdit extends LitElement {
           ${this._renderHeader()}
           ${this._renderPaletteSwatches()}
         </div>
-        ${isHexMode ? this._renderHexInput() : nothing}
-        <base-color
-          color=${this._hex}
-          color-mode=${this.colorMode}
-          .showHeader=${false}
-          .showBrightnessControl=${isHexMode}
-          .strings=${this.baseColorStrings || nothing}
-          @color-change=${this._onBaseColorChange}
-        ></base-color>
+        <div class="ce-controls">
+          ${isHexMode ? this._renderHexInput() : nothing}
+          <base-color
+            color=${this._hex}
+            color-mode=${this.colorMode}
+            .showHeader=${false}
+            .showBrightnessControl=${isHexMode}
+            .strings=${this.baseColorStrings || nothing}
+            @color-change=${this._onBaseColorChange}
+          ></base-color>
+        </div>
         <div class="ce-sr-only" role="status" aria-live="polite" aria-atomic="true">${this._liveRegionText}</div>
       </div>
     `;

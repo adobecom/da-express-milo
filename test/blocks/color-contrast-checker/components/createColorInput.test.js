@@ -63,6 +63,14 @@ function dispatchPointerClick(element) {
 
 describe('createColorInput', () => {
   let matchMediaStub;
+  const inputs = [];
+
+  function mountInput(config = {}) {
+    const colorInput = createColorInput({ label: 'Foreground color', value: '#FFFFFF', ...config });
+    inputs.push(colorInput);
+    document.body.appendChild(colorInput.element);
+    return colorInput;
+  }
 
   beforeEach(() => {
     matchMediaStub = sinon.stub(window, 'matchMedia');
@@ -70,8 +78,140 @@ describe('createColorInput', () => {
   });
 
   afterEach(() => {
+    inputs.splice(0).forEach((input) => input.destroy());
     sinon.restore();
-    document.body.innerHTML = '';
+    document.body.replaceChildren();
+  });
+
+  it('lets the text field receive focus without opening the picker', async () => {
+    const colorInput = mountInput();
+    const input = colorInput.element.querySelector('input');
+    input.focus();
+    dispatchPointerClick(input);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    await waitForFrame();
+
+    expect(input.readOnly).to.be.false;
+    expect(document.activeElement).to.equal(input);
+    expect(document.querySelector('color-edit')).to.not.exist;
+  });
+
+  it('gives the swatch button a distinct localized aria-label from the HEX input', () => {
+    const colorInput = mountInput({
+      label: 'Foreground color',
+      colorEditStrings: { editColorAria: 'Modifier la couleur' },
+    });
+    const labelEl = colorInput.element.querySelector('label');
+    const swatch = colorInput.element.querySelector('button');
+    const input = colorInput.element.querySelector('input');
+
+    expect(labelEl.getAttribute('for')).to.equal(input.id);
+    expect(labelEl.textContent).to.equal('Foreground color');
+    expect(swatch.getAttribute('aria-label')).to.equal('Modifier la couleur: Foreground color');
+    expect(swatch.getAttribute('aria-label')).to.not.equal(labelEl.textContent);
+  });
+
+  [
+    ['abc', '#AABBCC'],
+    ['#AbC', '#AABBCC'],
+    ['abcdef', '#ABCDEF'],
+    ['  #12ab34  ', '#12AB34'],
+  ].forEach(([value, expected]) => {
+    it(`commits ${JSON.stringify(value)} as ${expected} on Enter, only once`, () => {
+      const onInput = sinon.spy();
+      const onColorChangeEnd = sinon.spy();
+      const colorInput = mountInput({ onInput, onColorChangeEnd });
+      const input = colorInput.element.querySelector('input');
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+
+      expect(onInput.called).to.be.false;
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      input.dispatchEvent(new Event('blur'));
+
+      expect(input.value).to.equal(expected);
+      expect(colorInput.element.querySelector('button').style.backgroundColor)
+        .to.equal(`rgb(${expected.slice(1).match(/../g).map((hex) => parseInt(hex, 16)).join(', ')})`);
+      expect(onInput.calledOnceWithExactly({ value: expected })).to.be.true;
+      expect(onColorChangeEnd.calledOnceWithExactly({ value: expected })).to.be.true;
+      expect(document.querySelector('color-edit')).to.not.exist;
+    });
+  });
+
+  it('commits valid text on blur and cancels uncommitted text with Escape', () => {
+    const onChange = sinon.spy();
+    const colorInput = mountInput({ onChange });
+    const input = colorInput.element.querySelector('input');
+    input.value = '#123456';
+    input.dispatchEvent(new Event('blur'));
+    expect(onChange.calledOnceWithExactly({ value: '#123456' })).to.be.true;
+    input.value = 'abc';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(input.value).to.equal('#123456');
+    expect(onChange.calledOnce).to.be.true;
+  });
+
+  ['', '#12', '#1234', '#12345', '##123456', '#1234567', '#12gh56'].forEach((value) => {
+    it(`marks ${JSON.stringify(value)} invalid on Enter and reverts on blur without native reportValidity`, () => {
+      const onInput = sinon.spy();
+      const onChange = sinon.spy();
+      const colorInput = mountInput({ onInput, onChange });
+      const input = colorInput.element.querySelector('input');
+      const reportValiditySpy = sinon.spy(input, 'reportValidity');
+      input.value = value;
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+      expect(input.getAttribute('aria-invalid')).to.equal('true');
+      expect(reportValiditySpy.called).to.be.false;
+      expect(colorInput.element.querySelector('button').style.backgroundColor).to.equal('rgb(255, 255, 255)');
+      expect(onInput.called || onChange.called).to.be.false;
+
+      input.dispatchEvent(new Event('blur'));
+      expect(input.value).to.equal('#FFFFFF');
+      expect(input.hasAttribute('aria-invalid')).to.be.false;
+
+      input.value = value;
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(input.getAttribute('aria-invalid')).to.equal('true');
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(input.value).to.equal('#FFFFFF');
+      expect(input.hasAttribute('aria-invalid')).to.be.false;
+    });
+  });
+
+  it('closes the picker when focusing the text field and restores focus to the swatch on close', async () => {
+    const colorInput = mountInput();
+    const swatch = colorInput.element.querySelector('button');
+    const input = colorInput.element.querySelector('input');
+    swatch.click();
+    await waitForElement('color-edit');
+    input.focus();
+    expect(document.querySelector('color-edit')).to.not.exist;
+    expect(swatch.getAttribute('aria-expanded')).to.equal('false');
+
+    swatch.click();
+    const editor = await waitForElement('color-edit');
+    expect(swatch.getAttribute('aria-expanded')).to.equal('true');
+    editor.dispatchEvent(new CustomEvent('panel-close'));
+    expect(document.activeElement).to.equal(swatch);
+  });
+
+  it('anchors the desktop picker below the swatch and text field', async () => {
+    stubViewport(matchMediaStub);
+    const colorInput = mountInput();
+    const field = colorInput.element.querySelector('.ax-color-input__field');
+    const input = colorInput.element.querySelector('input');
+    input.focus();
+    dispatchPointerClick(input);
+    expect(document.querySelector('sp-overlay')).to.not.exist;
+
+    dispatchPointerClick(colorInput.element.querySelector('button'));
+    const overlay = await waitForElement('sp-overlay', 30);
+    expect(overlay).to.exist;
+    expect(overlay.triggerElement).to.equal(field);
+    expect(overlay.placement).to.equal('bottom-start');
+    expect(Number(overlay.getAttribute('offset'))).to.be.greaterThan(0);
+    expect(overlay.open).to.be.true;
   });
 
   it('treats color-edit changes as live input and commits once on close', async () => {
@@ -85,7 +225,7 @@ describe('createColorInput', () => {
     });
 
     document.body.appendChild(input.element);
-    input.element.querySelector('.ax-color-input__field').click();
+    input.element.querySelector('.ax-color-input__swatch').click();
 
     const editor = await waitForElement('color-edit');
     expect(editor).to.exist;
@@ -132,7 +272,7 @@ describe('createColorInput', () => {
     });
 
     document.body.appendChild(input.element);
-    input.element.querySelector('.ax-color-input__field').click();
+    input.element.querySelector('.ax-color-input__swatch').click();
 
     await waitForElement('color-edit');
     await waitFrames(3);
@@ -153,7 +293,7 @@ describe('createColorInput', () => {
     });
 
     document.body.appendChild(input.element);
-    input.element.querySelector('.ax-color-input__field').click();
+    input.element.querySelector('.ax-color-input__swatch').click();
 
     await waitForElement('color-edit');
     await waitFrames(3);
@@ -181,7 +321,7 @@ describe('createColorInput', () => {
     const backgroundField = backgroundInput.element.querySelector('.ax-color-input__field');
     const backgroundSwatch = backgroundInput.element.querySelector('.ax-color-input__swatch');
 
-    dispatchPointerClick(foregroundField);
+    dispatchPointerClick(foregroundInput.element.querySelector('.ax-color-input__swatch'));
 
     const foregroundOpened = await waitForCondition(
       () => foregroundField.nextElementSibling?.localName === 'sp-overlay',
@@ -202,5 +342,50 @@ describe('createColorInput', () => {
     expect(foregroundField.nextElementSibling?.localName).to.not.equal('sp-overlay');
     expect(backgroundField.nextElementSibling?.localName).to.equal('sp-overlay');
     expect(document.body.querySelectorAll('color-edit')).to.have.lengthOf(1);
+  });
+
+  it('opens the mobile bottom sheet on the first tap even when color-edit upgrades asynchronously', async () => {
+    stubViewport(matchMediaStub, { mobile: true, tablet: false });
+
+    let resolveDefined;
+    const whenDefinedPromise = new Promise((resolve) => {
+      resolveDefined = resolve;
+    });
+    const originalWhenDefined = customElements.whenDefined.bind(customElements);
+    sinon.stub(customElements, 'whenDefined').callsFake((name) => (
+      name === 'color-edit' ? whenDefinedPromise : originalWhenDefined(name)
+    ));
+
+    const originalCreateElement = document.createElement.bind(document);
+    let createdEditor = null;
+    sinon.stub(document, 'createElement').callsFake((tagName, options) => {
+      const el = originalCreateElement(tagName, options);
+      if (tagName === 'color-edit') {
+        createdEditor = el;
+        Object.defineProperty(el, 'show', {
+          value: undefined,
+          configurable: true,
+          writable: true,
+        });
+      }
+      return el;
+    });
+
+    const colorInput = mountInput();
+    const swatch = colorInput.element.querySelector('.ax-color-input__swatch');
+    swatch.click();
+
+    await waitFrames(2);
+    expect(createdEditor).to.exist;
+    expect(createdEditor.open).to.not.be.true;
+
+    // A second tap while color-edit is still upgrading must not cancel the open
+    swatch.click();
+
+    delete createdEditor.show;
+    resolveDefined(customElements.get('color-edit'));
+
+    const opened = await waitForCondition(() => createdEditor.open === true, 15);
+    expect(opened).to.be.true;
   });
 });

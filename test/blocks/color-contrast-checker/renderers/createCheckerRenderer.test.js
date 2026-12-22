@@ -200,7 +200,7 @@ describe('createCheckerRenderer', () => {
 
     await renderer.render();
 
-    const backgroundField = container.querySelectorAll('.ax-color-input__field')[1];
+    const backgroundField = container.querySelectorAll('.ax-color-input__swatch')[1];
     const tintInputs = [...container.querySelectorAll('.cc-tint-value-input')];
     const sliders = [...container.querySelectorAll('color-channel-slider')];
 
@@ -217,6 +217,30 @@ describe('createCheckerRenderer', () => {
 
     expect(tintInputs[1].value).to.equal('0.5');
     expect(sliders[1].value).to.equal(10);
+  });
+
+  it('updates both colors and tint sliders from text without opening color-edit', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    renderer = createCheckerRenderer({
+      container,
+      dataService: createContrastDataService(),
+      config: { initialForeground: '#FFFFFF', initialBackground: '#336699' },
+      services: { recommendation: createRecommendationService() },
+    });
+    await renderer.render();
+
+    const inputs = container.querySelectorAll('.ax-color-input__input');
+    inputs[0].value = '000';
+    inputs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    inputs[1].value = '  #fff  ';
+    inputs[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+    expect([...inputs].map((input) => input.value)).to.deep.equal(['#000000', '#FFFFFF']);
+    expect([...container.querySelectorAll('color-channel-slider')].map((slider) => slider.value))
+      .to.deep.equal([0, 20]);
+    expect(container.querySelector('.cc-contrast-ratio-badge').textContent.trim()).to.equal('21 : 1');
+    expect(document.querySelector('color-edit')).to.not.exist;
   });
 
   it('passes the active palette from context into color-edit', async () => {
@@ -246,7 +270,7 @@ describe('createCheckerRenderer', () => {
 
     await renderer.render();
 
-    const backgroundField = container.querySelectorAll('.ax-color-input__field')[1];
+    const backgroundField = container.querySelectorAll('.ax-color-input__swatch')[1];
     backgroundField.click();
 
     const editor = await waitForElement('color-edit');

@@ -101,6 +101,25 @@ describe('ColorEdit component', () => {
       const sheet = el.shadowRoot.querySelector('.ce-sheet');
       expect(sheet.classList.contains('open')).to.be.true;
     });
+
+    it('applies drop shadow to mobile sheet', async () => {
+      await createElement({ mobile: true, open: true });
+      const sheet = el.shadowRoot.querySelector('.ce-sheet');
+      expect(getComputedStyle(sheet).boxShadow).to.equal('rgba(0, 0, 0, 0.16) 0px 0px 12px 0px');
+    });
+
+    it('clips vertical overflow on mobile overlay and focuses sheet with preventScroll', async () => {
+      await createElement({ mobile: true });
+      const overlay = el.shadowRoot.querySelector('.ce-overlay');
+      const sheet = el.shadowRoot.querySelector('.ce-sheet');
+      expect(getComputedStyle(overlay).overflowY).to.equal('hidden');
+
+      const focusSpy = sinon.spy(sheet, 'focus');
+      await el.show();
+
+      expect(focusSpy.calledWithExactly({ preventScroll: true })).to.be.true;
+      expect(overlay.scrollTop).to.equal(0);
+    });
   });
 
   describe('palette rendering', () => {
