@@ -299,9 +299,14 @@ export function createColorInput(config) {
     return adapter.element;
   }
 
-  function queueMobileEditorOpen(colorEdit, requestId) {
+  async function queueMobileEditorOpen(colorEdit, requestId) {
     document.body.appendChild(colorEdit);
     activeEditor = colorEdit;
+
+    await customElements.whenDefined('color-edit');
+    if (!isActiveEditorRequest(requestId, colorEdit)) return;
+    await colorEdit.updateComplete;
+    if (!isActiveEditorRequest(requestId, colorEdit)) return;
     completeOpenRequest(requestId);
 
     requestAnimationFrame(() => {
@@ -334,6 +339,8 @@ export function createColorInput(config) {
 
     requestAnimationFrame(async () => {
       if (!isActiveEditorRequest(requestId, colorEdit)) return;
+      await customElements.whenDefined('color-edit');
+      if (!isActiveEditorRequest(requestId, colorEdit)) return;
       await colorEdit.updateComplete;
       if (!isActiveEditorRequest(requestId, colorEdit)) return;
       if (!colorEdit.show) {
@@ -353,7 +360,8 @@ export function createColorInput(config) {
   }
 
   async function openColorEdit() {
-    if (activePopover || activeEditor || pendingOpen) {
+    if (pendingOpen) return;
+    if (activePopover || activeEditor) {
       closeEditor();
       return;
     }
@@ -365,7 +373,7 @@ export function createColorInput(config) {
       const colorEdit = createColorEdit();
 
       if (colorEdit.mobile) {
-        queueMobileEditorOpen(colorEdit, requestId);
+        await queueMobileEditorOpen(colorEdit, requestId);
         return;
       }
 

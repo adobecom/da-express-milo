@@ -343,4 +343,49 @@ describe('createColorInput', () => {
     expect(backgroundField.nextElementSibling?.localName).to.equal('sp-overlay');
     expect(document.body.querySelectorAll('color-edit')).to.have.lengthOf(1);
   });
+
+  it('opens the mobile bottom sheet on the first tap even when color-edit upgrades asynchronously', async () => {
+    stubViewport(matchMediaStub, { mobile: true, tablet: false });
+
+    let resolveDefined;
+    const whenDefinedPromise = new Promise((resolve) => {
+      resolveDefined = resolve;
+    });
+    const originalWhenDefined = customElements.whenDefined.bind(customElements);
+    sinon.stub(customElements, 'whenDefined').callsFake((name) => (
+      name === 'color-edit' ? whenDefinedPromise : originalWhenDefined(name)
+    ));
+
+    const originalCreateElement = document.createElement.bind(document);
+    let createdEditor = null;
+    sinon.stub(document, 'createElement').callsFake((tagName, options) => {
+      const el = originalCreateElement(tagName, options);
+      if (tagName === 'color-edit') {
+        createdEditor = el;
+        Object.defineProperty(el, 'show', {
+          value: undefined,
+          configurable: true,
+          writable: true,
+        });
+      }
+      return el;
+    });
+
+    const colorInput = mountInput();
+    const swatch = colorInput.element.querySelector('.ax-color-input__swatch');
+    swatch.click();
+
+    await waitFrames(2);
+    expect(createdEditor).to.exist;
+    expect(createdEditor.open).to.not.be.true;
+
+    // A second tap while color-edit is still upgrading must not cancel the open
+    swatch.click();
+
+    delete createdEditor.show;
+    resolveDefined(customElements.get('color-edit'));
+
+    const opened = await waitForCondition(() => createdEditor.open === true, 15);
+    expect(opened).to.be.true;
+  });
 });
