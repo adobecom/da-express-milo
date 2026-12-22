@@ -267,7 +267,7 @@ async function formatHeadingPlaceholder(props) {
   return toolBarHeading;
 }
 
-function constructProps(block) {
+export function constructProps(block) {
   const props = {
     templates: [],
     filters: {
@@ -313,8 +313,11 @@ function constructProps(block) {
           props.templateOrder = value.split(',').map((id) => id.trim());
         } else if (key === 'hidejumptocategories' || key === 'hide jump to categories') {
           props.hideJumpToCategories = ['yes', 'true', 'on'].includes(value.toLowerCase());
-        } else if (['tasks', 'topics', 'locales', 'behaviors'].includes(key) || (['premium', 'animated'].includes(key) && value.toLowerCase() !== 'all')) {
+        } else if (['tasks', 'topics', 'locales', 'behaviors'].includes(key)) {
           props.filters[camelize(key)] = value;
+        } else if (['premium', 'animated'].includes(key) && value.toLowerCase() !== 'all') {
+          // toolbar option values are lowercase; normalize so the active option matches
+          props.filters[camelize(key)] = value.toLowerCase();
         } else if (['yes', 'true', 'on', 'no', 'false', 'off'].includes(value.toLowerCase())) {
           props[camelize(key)] = ['yes', 'true', 'on'].includes(value.toLowerCase());
         } else if (key === 'collection id') {
