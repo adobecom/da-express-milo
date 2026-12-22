@@ -58,6 +58,7 @@ export const style = css`
         touch-action: pan-y;
         background: var(--color-white);
         border-radius: var(--Corner-radius-corner-radius-200) var(--Corner-radius-corner-radius-200) 0 0;
+        box-shadow: var(--Modal-close-shadow-tablet, 0 0 12px 0 rgba(0, 0, 0, 0.16));
         transform: translateY(100%);
         transition: transform 0.3s ease;
     }

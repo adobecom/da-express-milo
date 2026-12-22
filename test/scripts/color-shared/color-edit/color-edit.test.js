@@ -101,6 +101,12 @@ describe('ColorEdit component', () => {
       const sheet = el.shadowRoot.querySelector('.ce-sheet');
       expect(sheet.classList.contains('open')).to.be.true;
     });
+
+    it('applies drop shadow to mobile sheet', async () => {
+      await createElement({ mobile: true, open: true });
+      const sheet = el.shadowRoot.querySelector('.ce-sheet');
+      expect(getComputedStyle(sheet).boxShadow).to.equal('rgba(0, 0, 0, 0.16) 0px 0px 12px 0px');
+    });
   });
 
   describe('palette rendering', () => {
