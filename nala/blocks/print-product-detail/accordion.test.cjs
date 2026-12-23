@@ -1,5 +1,7 @@
 const { expect, test } = require('../../utils/test.cjs');
 const { features } = require('./accordion.spec.cjs');
+const PrintProductDetail = require('./print-product-detail.page.cjs');
+const { installFixture } = require('./fixture.cjs');
 
 const miloLibs = process.env.MILO_LIBS || '';
 
@@ -16,24 +18,8 @@ test.describe('Print Product Detail Accordion Comprehensive Tests', () => {
     baseURL = url;
     const testUrl = `${baseURL}${features[0].path}${miloLibs}`;
     console.info(`[Test Page]: ${testUrl}`);
-    await page.goto(testUrl);
-    await page.waitForLoadState('networkidle');
-
-    // Wait for PDP block and accordion to load
-    try {
-      // Wait for either ax-accordion or regular accordion
-      await Promise.race([
-        page.waitForSelector('.ax-accordion-item-container', { timeout: 10000 }),
-        page.waitForSelector('.accordion-item', { timeout: 10000 }),
-        page.waitForSelector('[class*="pdp"]', { timeout: 10000 }),
-      ]);
-      console.info('[Accordion] Page loaded with content');
-    } catch (e) {
-      console.warn('[Accordion] Timeout waiting for content');
-    }
-
-    // Extra wait for dynamic block loading and API calls
-    await page.waitForTimeout(3000);
+    await installFixture(page, baseURL);
+    await new PrintProductDetail(page).gotoURL(testUrl);
   });
 
   // Test 1: Single-Expand Logic
@@ -277,36 +263,22 @@ test.describe('Print Product Detail Accordion Comprehensive Tests', () => {
 
   // Test 7: Auto-Collapse on Scroll-to-Top
   test(`[Test Id - ${features[6].tcid}] ${features[6].name}, ${features[6].tags}`, async () => {
+    await page.setViewportSize({ width: 375, height: 667 });
     const accordionItems = page.locator('.ax-accordion-item-container');
-    const count = await accordionItems.count();
-
-    if (count === 0) {
-      test.skip(true, 'No accordion items found');
-    }
-
-    // Check if page is scrollable
-    const isScrollable = await page.evaluate(() => document.body.scrollHeight > window.innerHeight);
-    if (!isScrollable) {
-      console.log('Page not scrollable, skipping auto-collapse test');
-      return; // Pass but don't test
-    }
+    const firstButton = accordionItems.first().locator('.ax-accordion-item-title-container');
 
     await test.step('Expand an accordion and scroll down', async () => {
-      await accordionItems.first().locator('.ax-accordion-item-title-container').click();
-      await page.waitForTimeout(300);
-
-      // Scroll down significantly
+      await firstButton.click();
+      await expect(firstButton).toHaveAttribute('aria-expanded', 'true');
+      await page.waitForTimeout(300); // Let click-induced scrolling clear the mobile scroll throttle.
       await page.evaluate(() => window.scrollBy(0, 500));
-      await page.waitForTimeout(300);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await page.waitForTimeout(300); // Auto-collapse ignores scrolls within its 100ms throttle.
     });
 
     await test.step('Scroll back to top - accordion should auto-collapse', async () => {
-      // Scroll back to top
       await page.evaluate(() => window.scrollTo(0, 0));
-      await page.waitForTimeout(500); // Wait for scroll detection
-
-      const firstExpanded = await accordionItems.first().locator('.ax-accordion-item-title-container').getAttribute('aria-expanded');
-      expect(firstExpanded).toBe('false');
+      await expect(firstButton).toHaveAttribute('aria-expanded', 'false');
     });
   });
 
@@ -335,18 +307,12 @@ test.describe('Print Product Detail Accordion Comprehensive Tests', () => {
       }, titleText);
     });
 
-    await test.step('Change product variant (if possible)', async () => {
-      // Try to find and click a product option button
-      const optionButtons = page.locator('button[data-name], .pdpx-mini-pill-image-container, .pdpx-pill-container');
-      const optionCount = await optionButtons.count();
-
-      if (optionCount > 1) {
-        // Click a different option
-        await optionButtons.nth(1).click();
-        await page.waitForTimeout(1000); // Wait for update
-      } else {
-        console.warn('No product options found to test state retention');
-      }
+    await test.step('Change product variant', async () => {
+      await page.getByRole('combobox', { name: 'Paper' }).click();
+      await page.getByRole('option', { name: 'Premium', exact: true }).click();
+      await expect(page.locator('#pdpx-price-label')).toHaveText('$25.00');
+      await expect(accordionItems.nth(1).locator('.ax-accordion-item-description'))
+        .toContainText('Premium paper');
     });
 
     await test.step('Verify accordion state is retained', async () => {

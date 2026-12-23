@@ -43,6 +43,7 @@ describe('createToolbar', () => {
 
   afterEach(() => {
     window.isTestEnv = false;
+    delete window.adobeIMS;
     sinon.restore();
     document.body.innerHTML = '';
   });
@@ -241,16 +242,12 @@ describe('createToolbar', () => {
   });
 
   describe('event bus', () => {
-    // TODO: Fix this MWPW-192264
-    it.skip('on("edit", cb) fires when Edit button clicked', () => {
-      const onEdit = sinon.stub();
-      const toolbar = createToolbar(defaultOptions({ onEdit }));
+    it('on("edit", cb) fires when Edit button clicked', () => {
+      // The edit handler navigates via window.location.href unless isTestEnv is set
+      // (the suite's afterEach resets it to false).
+      window.isTestEnv = true;
+      const toolbar = createToolbar(defaultOptions());
       document.body.appendChild(toolbar.element);
-
-      // Prevent the edit link from navigating the page away during tests
-      toolbar.element.addEventListener('click', (e) => {
-        if (e.target.closest('a')) e.preventDefault();
-      });
 
       const cb = sinon.stub();
       toolbar.on('edit', cb);
@@ -487,7 +484,18 @@ describe('createToolbar', () => {
       delete window.lana;
     });
 
+    // Resolves once the drawer panel is attached, which happens in the same tick
+    // open() marks the drawer open, so closeDrawer() can then tear it down.
+    async function waitForDrawerPanel(timeout = 2000) {
+      const start = Date.now();
+      while (!document.querySelector('.ax-drawer-panel')) {
+        if (Date.now() - start > timeout) throw new Error('Drawer panel never attached');
+        await new Promise((r) => setTimeout(r, 20));
+      }
+    }
+
     it('on("save", cb) fires when CC Library button clicked', async () => {
+      window.adobeIMS = { isSignedInUser: () => false };
       const mockCtx = createMockGetLibraryContext([], null);
       const toolbar = createToolbar(defaultOptions({ getLibraryContext: mockCtx }));
       document.body.appendChild(toolbar.element);
@@ -501,6 +509,29 @@ describe('createToolbar', () => {
 
       expect(cb.calledOnce).to.be.true;
       expect(cb.firstCall.args[0]).to.have.property('palette');
+
+      await waitForDrawerPanel();
+      toolbar.closeDrawer();
+    });
+
+    it('ignores repeat Save clicks while the first is still loading (opens one drawer)', async () => {
+      window.adobeIMS = { isSignedInUser: () => false };
+      let resolveCtx;
+      const getLibraryContext = sinon.stub().returns(new Promise((r) => { resolveCtx = r; }));
+      const toolbar = createToolbar(defaultOptions({ getLibraryContext }));
+      document.body.appendChild(toolbar.element);
+
+      const saveBtn = toolbar.element.querySelector('sp-action-button[label="Save this palette to your Library"]');
+      saveBtn.click();
+      saveBtn.click();
+      resolveCtx({ libraries: [], provider: null });
+      await waitForDrawerPanel();
+      await new Promise((r) => setTimeout(r, 100));
+
+      expect(getLibraryContext.calledOnce).to.be.true;
+      expect(document.querySelectorAll('.ax-drawer-panel').length).to.equal(1);
+
+      toolbar.closeDrawer();
     });
 
     it('on("cta", cb) fires when CTA button clicked', () => {
