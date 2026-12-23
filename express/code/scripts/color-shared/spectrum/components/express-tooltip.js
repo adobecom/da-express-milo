@@ -31,6 +31,8 @@ const STYLES_PATH = '/express/code/scripts/color-shared/spectrum/styles/tooltip.
  * @param {string}       config.content    — tooltip text
  * @param {'top'|'bottom'|'left'|'right'} [config.placement='top']
  * @param {number}       [config.delay=300] — show delay in ms
+ * @param {string}       [config.descriptionPrefix] — screen-reader-only text read before the
+ *   tooltip content in the target's description (e.g. "Tooltip")
  * @returns {Promise<{element: HTMLElement, setContent: (s:string)=>void, destroy: ()=>void}>}
  */
 export async function createExpressTooltip(config) {
@@ -42,11 +44,12 @@ export async function createExpressTooltip(config) {
     disableAria = false,
     preserveLineBreaks = false,
     dismissOnActivate = false,
+    descriptionPrefix = '',
   } = config;
 
   await loadTooltip();
   await loadOverrideStyles('tooltip', STYLES_PATH);
-  await waitForComponents(['sp-tooltip']);
+  await waitForComponents(['sp-tooltip', 'sp-overlay']);
 
   const isTouchDevice = window.matchMedia?.('(hover: none)')?.matches ?? false;
 
@@ -76,6 +79,25 @@ export async function createExpressTooltip(config) {
     overflow: 'hidden',
   });
 
+  document.body.appendChild(theme);
+  await tooltip.updateComplete;
+  const overlay = tooltip.shadowRoot?.querySelector('sp-overlay');
+  if (!overlay) {
+    theme.remove();
+    throw new Error('Unable to initialize Spectrum tooltip overlay');
+  }
+  // The wrapper owns hover/focus timing; Spectrum only positions the overlay.
+  overlay.triggerInteraction = undefined;
+  overlay.triggerElement = targetEl;
+
+  let prefixLink = null;
+  if (!disableAria && descriptionPrefix) {
+    const prefix = document.createElement('span');
+    prefix.hidden = true;
+    prefix.textContent = descriptionPrefix;
+    theme.appendChild(prefix);
+    prefixLink = ariaDescribedBy(targetEl, prefix);
+  }
   const ariaLink = disableAria ? null : ariaDescribedBy(targetEl, tooltip);
 
   const controller = new AbortController();
@@ -105,13 +127,21 @@ export async function createExpressTooltip(config) {
   // overlaps the menu it just launched.
   const popoverOpen = () => targetEl.getAttribute('aria-expanded') === 'true';
 
+  function open() {
+    // Spectrum re-infers its trigger when the theme is reparented.
+    overlay.triggerElement = targetEl;
+    tooltip.setAttribute('open', '');
+    visible = true;
+    // A quick reopen can retain coordinates from the previous closing transition.
+    overlay.placementController.resetOverlayPosition();
+  }
+
   function show() {
     if (popoverOpen()) return;
     clearTimeout(showTimer);
     showTimer = setTimeout(() => {
       if (popoverOpen()) return;
-      tooltip.setAttribute('open', '');
-      visible = true;
+      open();
     }, delay);
   }
 
@@ -128,8 +158,7 @@ export async function createExpressTooltip(config) {
         return;
       }
       clearGuard();
-      tooltip.setAttribute('open', '');
-      visible = true;
+      open();
 
       // Spectrum's self-managed sp-overlay responds to the iOS-synthesized
       // pointerleave/focus events that trail a tap and removes `open` before
@@ -172,23 +201,15 @@ export async function createExpressTooltip(config) {
     targetEl.addEventListener('click', hide, { signal });
   }
 
-  if (!isTouchDevice) {
-    targetEl.addEventListener('focusin', () => {
-      if (targetEl.matches(':focus-visible')) show();
-    }, { signal });
-    targetEl.addEventListener('focusout', hide, { signal });
-  }
+  // Touch devices can also have keyboards; pointer focus must not preempt tap toggling.
+  targetEl.addEventListener('focusin', () => {
+    if (targetEl.matches(':focus-visible')) show();
+  }, { signal });
+  targetEl.addEventListener('focusout', hide, { signal });
 
   targetEl.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && visible) hide();
   }, { signal });
-
-  document.body.appendChild(theme);
-  await (tooltip.updateComplete ?? Promise.resolve());
-  const overlay = tooltip.shadowRoot?.querySelector?.('sp-overlay');
-  if (overlay && typeof overlay.triggerElement !== 'undefined') {
-    overlay.triggerElement = targetEl;
-  }
 
   return {
     element: theme,
@@ -209,6 +230,7 @@ export async function createExpressTooltip(config) {
       clearGuard();
       removeOutsideClickHandler?.();
       ariaLink?.release();
+      prefixLink?.release();
       theme.remove();
     },
   };

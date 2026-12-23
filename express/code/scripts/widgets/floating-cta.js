@@ -15,7 +15,7 @@ export const SHORT_VIEWPORT_QUERY = '(max-height: 480px)';
 
 // Blocks whose section holds the floating CTA back until it has scrolled past.
 // Matched by authored block class, so it doesn't depend on block decoration order.
-const REVEAL_AFTER_BLOCKS = ['color-extract'];
+const REVEAL_AFTER_BLOCKS = ['color-extract', 'color-image-contrast-checker'];
 const REVEAL_AFTER_SELECTOR = REVEAL_AFTER_BLOCKS.map((name) => `.${name}`).join(', ');
 
 function getRevealAfterTarget() {
