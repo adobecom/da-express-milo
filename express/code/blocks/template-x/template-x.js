@@ -550,15 +550,24 @@ async function decorateNewTemplates(block, props, options = { reDrawMasonry: fal
   }
 }
 
+export function labelLoadMoreButton(button, visibleLabel) {
+  button.setAttribute('aria-label', visibleLabel);
+  button.querySelectorAll('.icon').forEach((icon) => {
+    icon.setAttribute('aria-hidden', 'true');
+    if (icon.tagName === 'IMG') icon.setAttribute('alt', '');
+  });
+}
+
 async function decorateLoadMoreButton(block, props) {
   const loadMoreDiv = createTag('div', { class: 'load-more' });
   const loadMoreButton = createTag('button', { class: 'load-more-button' });
   const loadMoreText = createTag('p', { class: 'load-more-text' });
   loadMoreDiv.append(loadMoreButton, loadMoreText);
   const loadMore = await replaceKey('load-more', getConfig());
-  loadMoreText.textContent = loadMore === 'load more' ? '' : loadMore;
+  loadMoreText.textContent = loadMore;
   block.append(loadMoreDiv);
   loadMoreButton.append(getIconElementDeprecated('plus-icon'));
+  labelLoadMoreButton(loadMoreButton, loadMoreText.textContent);
 
   loadMoreButton.addEventListener('click', async () => {
     trackSearch('select-load-more', BlockMediator.get('templateSearchSpecs').search_id);

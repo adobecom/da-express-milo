@@ -1787,6 +1787,14 @@ export async function decorateTemplateList(block, props) {
   document.dispatchEvent(linksPopulated);
 }
 
+export function labelLoadMoreButton(button, visibleLabel) {
+  button.setAttribute('aria-label', visibleLabel);
+  button.querySelectorAll('.icon').forEach((icon) => {
+    icon.setAttribute('aria-hidden', 'true');
+    if (icon.tagName === 'IMG') icon.setAttribute('alt', '');
+  });
+}
+
 async function decorateLoadMoreButton(block, props) {
   const loadMoreDiv = createTag('div', { class: 'load-more' });
   const loadMoreButton = createTag('button', { class: 'load-more-button' });
@@ -1795,6 +1803,7 @@ async function decorateLoadMoreButton(block, props) {
   loadMoreText.textContent = await replaceKey('load-more', getConfig());
   block.insertAdjacentElement('afterend', loadMoreDiv);
   loadMoreButton.append(getIconElementDeprecated('plus-icon'));
+  labelLoadMoreButton(loadMoreButton, loadMoreText.textContent);
 
   loadMoreButton.addEventListener('click', async () => {
     loadMoreButton.classList.add('disabled');
