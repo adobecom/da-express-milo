@@ -1,0 +1,66 @@
+{
+  "block": "mobile-fork-button-frictionless",
+  "variants": [
+    {
+      "tcid": "0",
+      "name": "@mobile-fork-button-frictionless-safari-enabled",
+      "selector": "main .floating-button-wrapper",
+      "path": "/drafts/nala/blocks/mobile-fork-button-frictionless",
+      "data": { "safariEnabled": true },
+      "tags": ["@mobile-fork-button-frictionless", "@express"]
+    },
+    {
+      "tcid": "1",
+      "name": "@mobile-fork-button-frictionless-legacy-ios",
+      "selector": "main .floating-button-wrapper",
+      "path": "/drafts/nala/blocks/mobile-fork-button-frictionless-legacy",
+      "data": { "safariEnabled": false },
+      "tags": ["@mobile-fork-button-frictionless", "@express"]
+    }
+  ],
+  "content": {
+    "pageHeading": "Mobile fork button frictionless test page",
+    "header": "Choose how to continue",
+    "frictionless": {
+      "semantic": {
+        "texts": [
+          { "selector": ".mobile-gating-text", "nth": 0, "text": "Upload test destination" },
+          { "selector": ".mobile-gating-text", "nth": 1, "text": "Web test destination" }
+        ],
+        "media": [
+          { "selector": ".mobile-gating-row:nth-of-type(2) .mobile-gating-icon-empty" },
+          { "selector": ".mobile-gating-row:nth-of-type(3) img.icon-cc-express" }
+        ],
+        "interactives": [
+          { "selector": "a.mobile-gating-link", "nth": 0, "text": "Upload", "href": "#mobile-fqa-upload", "delegatesUpload": true },
+          { "selector": "a.mobile-gating-link", "nth": 1, "text": "Try web", "href": "#frictionless-destination" }
+        ]
+      }
+    },
+    "legacy": {
+      "semantic": {
+        "texts": [
+          { "selector": ".mobile-gating-text", "nth": 0, "text": "App test destination" },
+          { "selector": ".mobile-gating-text", "nth": 1, "text": "Web test destination" }
+        ],
+        "media": [
+          { "selector": "img.icon-cc-express", "nth": 0 },
+          { "selector": "img.icon-cc-express", "nth": 1 }
+        ],
+        "interactives": [
+          { "selector": "a.mobile-gating-link", "nth": 0, "text": "Get app", "href": "#app-destination" },
+          { "selector": "a.mobile-gating-link", "nth": 1, "text": "Use web", "href": "#web-destination" }
+        ]
+      }
+    },
+    "desktop": {
+      "semantic": {
+        "texts": [],
+        "media": [],
+        "interactives": [
+          { "selector": "a.button", "text": "Continue", "href": "#desktop-destination" }
+        ]
+      }
+    }
+  }
+}
