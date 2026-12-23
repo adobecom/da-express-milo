@@ -32,8 +32,6 @@ function ensureContainer() {
 
   toastContainer = document.createElement('div');
   toastContainer.classList.add('express-toast-container');
-  toastContainer.setAttribute('aria-live', 'polite');
-  toastContainer.setAttribute('aria-relevant', 'additions');
   document.body.appendChild(toastContainer);
   return toastContainer;
 }
@@ -54,6 +52,8 @@ function updateStack() {
  * @param {'positive'|'negative'|'info'|'neutral'} [config.variant='info']
  * @param {number} [config.timeout=4000] — auto-dismiss in ms (0 = manual close)
  * @param {Function} [config.onClose]    — called when the toast is dismissed
+ * @param {boolean} [config.announce=true] — announce through the shared live region; pass
+ *        false when the caller announces the message itself
  * @param {{label: string, href?: string, sameTab?: boolean, onClick?: Function}} [config.action]
  *        — optional inline action button (href opens a new tab unless sameTab is set)
  * @returns {Promise<{close: ()=>void}>}
@@ -65,6 +65,7 @@ export async function showExpressToast(config) {
     timeout = 4000,
     onClose,
     action,
+    announce = true,
   } = config;
 
   await loadToast();
@@ -123,8 +124,10 @@ export async function showExpressToast(config) {
   theme.appendChild(toast);
   container.appendChild(theme);
 
-  // Screen-reader announcement
-  announceToScreenReader(message, variant === 'negative' ? 'assertive' : 'polite');
+  // Announce once through the shared live region; sp-toast's own role="alert" would repeat it.
+  await toast.updateComplete;
+  toast.shadowRoot?.querySelector('[role="alert"]')?.removeAttribute('role');
+  if (announce) announceToScreenReader(message, variant === 'negative' ? 'assertive' : 'polite');
 
   // Track
   const entry = { root: theme, toast };

@@ -1,4 +1,4 @@
-import { defaultReporter } from '@web/test-runner';
+import { chromeLauncher, defaultReporter } from '@web/test-runner';
 
 function customReporter() {
   return {
@@ -16,9 +16,9 @@ function customReporter() {
   };
 }
 
-// Headless Chrome only renders the tab in front, and test files run side by side
-// in separate tabs. A test that needs real rendering (IntersectionObserver,
-// scrolling) calls executeServerCommand('bring-to-front') first.
+// Headless Chrome only renders the tab in front. Rendering-dependent tests call
+// executeServerCommand('bring-to-front'); serial scheduling keeps another file
+// from stealing focus while their rendering or image decoding is pending.
 function bringToFront() {
   return {
     name: 'bring-to-front',
@@ -30,8 +30,17 @@ function bringToFront() {
   };
 }
 
+// CI runners have no GPU, and newer Chrome no longer falls back to software WebGL
+// on its own, so getContext('webgl') returns null. Opt in to SwiftShader there;
+// the "unsafe" risk applies to browsing untrusted sites, not local test files.
+const browsers = process.env.CI
+  ? [chromeLauncher({ launchOptions: { args: ['--enable-unsafe-swiftshader'] } })]
+  : undefined;
+
 export default {
   nodeResolve: true,
+  concurrency: 1,
+  ...(browsers && { browsers }),
   plugins: [bringToFront()],
   coverageConfig: {
     exclude: [

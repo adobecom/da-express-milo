@@ -13,6 +13,30 @@ test.describe('grid-marquee test suite', () => {
     gridMarquee = new GridMarquee(page);
   });
 
+  test('@grid-marquee readiness ignores unrelated background requests', async ({ page }) => {
+    let finishBackground;
+    const background = new Promise((resolve) => { finishBackground = resolve; });
+    await page.route('https://nala.test/background', async (route) => {
+      await background;
+      await route.fulfill({ body: 'finished' });
+    });
+    await page.route('https://nala.test/', (route) => route.fulfill({
+      path: require.resolve('./fixtures/readiness.html'),
+      contentType: 'text/html',
+    }));
+
+    try {
+      await Promise.all([
+        page.waitForRequest('https://nala.test/background'),
+        gridMarquee.gotoURL('https://nala.test/'),
+      ]);
+      await expect(gridMarquee.heading).toHaveText('Ready');
+      await expect(page.waitForLoadState('networkidle', { timeout: 700 })).rejects.toThrow('Timeout');
+    } finally {
+      finishBackground();
+    }
+  });
+
   features[0].path.forEach((path) => {
     test(`[Test Id - ${features[0].tcid}] ${features[0].name}, path: ${path}, test logo and headline`, async ({ page }) => {
       const testPage = `${BASE_URL}${path}`;
